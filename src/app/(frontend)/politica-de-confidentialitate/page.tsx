@@ -3,6 +3,7 @@ import Link from 'next/link'
 
 import { LegalPage, LegalSection, LegalToc } from '@/components/LegalPage'
 import { ANSPDCP, COMPANY } from '@/lib/legal'
+import { checkoutOnsite } from '@/lib/site-texts'
 
 export const metadata: Metadata = {
   title: 'Politica de confidențialitate',
@@ -186,7 +187,23 @@ export default function PrivacyPage() {
           <li>
             <b>Servicii poștale</b> (de regulă Compania Națională Poșta Română S.A.) — numele și adresa de livrare, pentru
             expedierea plicurilor.
+            {checkoutOnsite()
+              ? ' Pentru plicurile trimise în afara României, numele și adresa ajung și la serviciul poștal din țara de destinație, care livrează plicul.'
+              : null}
           </li>
+          {checkoutOnsite() ? (
+            <>
+              <li>
+                <b>Sameday</b> (Delivery Solutions S.A., România) — numele, telefonul, emailul și adresa de livrare sau
+                easybox-ul ales, doar dacă alegi livrarea prin curier Sameday, pentru livrare și notificările despre ea
+                (de exemplu codul de deschidere al easybox-ului).
+              </li>
+              <li>
+                <b>SmartBill</b> (Intelligent IT S.R.L., România) — datele de pe factură (nume, adresă, email, sume), pentru
+                emiterea facturilor, ca persoană împuternicită.
+              </li>
+            </>
+          ) : null}
           <li>
             <b>Vercel Inc.</b> (SUA) — găzduirea site-ului și a jurnalelor tehnice, ca persoană împuternicită.
           </li>

@@ -1,10 +1,11 @@
-import type { CSSProperties } from 'react'
+import { Fragment, type CSSProperties } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import type { LandingContent } from '@/lib/content'
 import type { OrderDeadline } from '@/lib/order-deadline'
 import { PricingViewContent } from './MetaPixelEvents'
 import { PlanCheckout } from './PlanCheckout'
+import { checkoutOnsite, ONSITE_DELIVERY } from '@/lib/site-texts'
 import { TermsGate } from './TermsConsent'
 
 type Props = { pricing: LandingContent['pricing']; deadline: OrderDeadline }
@@ -28,6 +29,9 @@ const EnvelopeIcon = () => (
 )
 
 export function Pricing({ pricing, deadline }: Props) {
+  // Comanda pe site (§4.3 din PLAN.md): Termenii se acceptă în /comanda, deci fără bifă aici.
+  const onsite = checkoutOnsite()
+  const Gate = onsite ? Fragment : TermsGate
   return (
     <section className="pl-section pl-grain" id="preturi" aria-labelledby="pret-title">
       <div className="pl-wrap">
@@ -41,7 +45,7 @@ export function Pricing({ pricing, deadline }: Props) {
           </p>
         </div>
 
-        <TermsGate>
+        <Gate>
           <div className="pl-plans">
             {pricing.plans.map((plan, index) => {
               const style: CSSProperties = index > 0 ? { ['--rd' as string]: DELAYS[index] ?? '0s' } : {}
@@ -105,23 +109,32 @@ export function Pricing({ pricing, deadline }: Props) {
                   ) : null}
                   <p className="pl-plan__fine pl-plan__delivery">
                     <EnvelopeIcon />
-                    Livrare inclusă în preț – prin Poșta Română
+                    {onsite ? ONSITE_DELIVERY.priceLine : 'Livrare inclusă în preț – prin Poșta Română'}
                   </p>
-                  <PlanCheckout plan={plan} />
+                  <PlanCheckout plan={plan} onsite={onsite} />
                   <p className="pl-plan__address">
-                    La plată, completează adresa completă: stradă, număr, bloc, scară, etaj, apartament, localitate,
-                    județ și cod poștal. Plicul vine prin Poșta Română, de obicei la cutia poștală. Dacă nu poate fi
-                    lăsat acolo, îl poți ridica de la oficiul poștal de care aparții.
+                    {onsite
+                      ? ONSITE_DELIVERY.addressNote
+                      : 'La plată, completează adresa completă: stradă, număr, bloc, scară, etaj, apartament, localitate, județ și cod poștal. Plicul vine prin Poșta Română, de obicei la cutia poștală. Dacă nu poate fi lăsat acolo, îl poți ridica de la oficiul poștal de care aparții.'}
                   </p>
                 </article>
               )
             })}
           </div>
-        </TermsGate>
+        </Gate>
 
         <p className="pl-plans__shipping pl-reveal">
-          <b>Livrăm doar în România.</b> Dacă Poșta Lunii e un cadou, pune la plată adresa persoanei care primește
-          plicul.
+          {onsite ? (
+            <>
+              <b>{ONSITE_DELIVERY.shippingLead}</b>
+              {ONSITE_DELIVERY.shippingRest}
+            </>
+          ) : (
+            <>
+              <b>Livrăm doar în România.</b> Dacă Poșta Lunii e un cadou, pune la plată adresa persoanei care primește
+              plicul.
+            </>
+          )}
         </p>
 
         <p className="pl-plans__note pl-reveal">

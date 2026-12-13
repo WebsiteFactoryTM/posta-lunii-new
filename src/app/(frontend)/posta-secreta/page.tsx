@@ -12,6 +12,7 @@ import { PostaSecretaPricing } from '@/components/posta-secreta/PostaSecretaPric
 
 import { postaSecreta } from '@/content/posta-secreta'
 import { getLanding, getNavigation, getSettings } from '@/lib/payload-content'
+import { checkoutOnsite, ONSITE_DELIVERY } from '@/lib/site-texts'
 import { getPostaSecretaCheckoutUrls } from '@/lib/posta-secreta-checkout'
 import { LOCALE } from '@/lib/site'
 
@@ -229,7 +230,7 @@ export default async function PostaSecretaPage() {
               Cauți scrisorile pentru adulți? <Link href="/">Vezi Poșta Lunii →</Link>
             </p>
 
-            <PostaSecretaPricing checkoutUrls={getPostaSecretaCheckoutUrls()} />
+            <PostaSecretaPricing checkoutUrls={getPostaSecretaCheckoutUrls()} onsite={checkoutOnsite()} />
 
             <div className="ps-delivery-note pl-reveal">
               <Image
@@ -240,7 +241,7 @@ export default async function PostaSecretaPage() {
                 height={pricing.deliveryNote.decoration.height}
                 sizes="96px"
               />
-              <p>{pricing.deliveryNote.text}</p>
+              <p>{checkoutOnsite() ? ONSITE_DELIVERY.addressNote : pricing.deliveryNote.text}</p>
             </div>
             <PricingViewContent sectionId={pricing.id} line="posta-secreta" />
           </div>

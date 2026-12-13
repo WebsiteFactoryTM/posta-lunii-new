@@ -4,7 +4,7 @@
  * funcțiile de aici nu fac nimic.
  */
 
-import { META_PIXEL_ID } from './legal'
+import { META_PIXEL_ID, trackingBlockedHere } from './legal'
 
 type Fbq = ((...args: unknown[]) => void) & {
   callMethod?: (...args: unknown[]) => void
@@ -24,6 +24,7 @@ let loaded = false
 let enabled = false
 
 export function enableMetaPixel() {
+  if (trackingBlockedHere()) return
   const w = window as MetaWindow
   enabled = true
   if (loaded) {

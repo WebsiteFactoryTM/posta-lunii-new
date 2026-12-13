@@ -67,10 +67,15 @@ export interface Config {
   };
   blocks: {};
   collections: {
+    orders: Order;
+    payments: Payment;
+    shipments: Shipment;
+    customers: Customer;
+    coupons: Coupon;
+    withdrawals: Withdrawal;
+    'pickup-points': PickupPoint;
     users: User;
     media: Media;
-    orders: Order;
-    withdrawals: Withdrawal;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -78,10 +83,15 @@ export interface Config {
   };
   collectionsJoins: {};
   collectionsSelect: {
+    orders: OrdersSelect<false> | OrdersSelect<true>;
+    payments: PaymentsSelect<false> | PaymentsSelect<true>;
+    shipments: ShipmentsSelect<false> | ShipmentsSelect<true>;
+    customers: CustomersSelect<false> | CustomersSelect<true>;
+    coupons: CouponsSelect<false> | CouponsSelect<true>;
+    withdrawals: WithdrawalsSelect<false> | WithdrawalsSelect<true>;
+    'pickup-points': PickupPointsSelect<false> | PickupPointsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
-    orders: OrdersSelect<false> | OrdersSelect<true>;
-    withdrawals: WithdrawalsSelect<false> | WithdrawalsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -128,6 +138,267 @@ export interface UserAuthOperations {
     email: string;
     password: string;
   };
+}
+/**
+ * Comenzile primite. Plățile lunare sunt în Plăți, plicurile de trimis în Expediții.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders".
+ */
+export interface Order {
+  id: number;
+  reference: string;
+  status?: ('new' | 'active' | 'done' | 'cancelled') | null;
+  productLine?: ('posta-lunii' | 'posta-secreta') | null;
+  paymentStatus?: ('pending' | 'paid' | 'failed' | 'refunded') | null;
+  source?: ('site' | 'payment-link' | 'import') | null;
+  variant?: ('lunar' | 'anual-recurent' | 'anual-integral') | null;
+  amount?: number | null;
+  currency?: string | null;
+  planAmount?: number | null;
+  shippingAmount?: number | null;
+  discountAmount?: number | null;
+  couponCode?: string | null;
+  /**
+   * La abonament: cât se retrage lunar după prima plată (cu transport și reducere).
+   */
+  monthlyAmount?: number | null;
+  customer?: (number | null) | Customer;
+  name?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  deliveryMethod?: ('posta-romana' | 'sameday-home' | 'sameday-easybox' | 'posta-international') | null;
+  /**
+   * Pentru comenzile noi. La comenzile vechi, adresa e în câmpul text de mai jos.
+   */
+  delivery?: {
+    country?: string | null;
+    county?: string | null;
+    city?: string | null;
+    postalCode?: string | null;
+    street?: string | null;
+    details?: string | null;
+    pickupPoint?: (number | null) | PickupPoint;
+    lockerId?: number | null;
+    lockerName?: string | null;
+    lockerAddress?: string | null;
+  };
+  shippingAddress?: string | null;
+  subscriptionStatus?: ('active' | 'past_due' | 'canceling' | 'canceled' | 'completed') | null;
+  envelopesTotal?: number | null;
+  firstEdition?: string | null;
+  renewalReminderSentAt?: string | null;
+  items?:
+    | {
+        kind: 'plan' | 'shipping' | 'discount' | 'product';
+        name: string;
+        quantity?: number | null;
+        unitAmount?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  notes?: string | null;
+  stripeSessionId?: string | null;
+  stripeCustomerId?: string | null;
+  stripeSubscriptionId?: string | null;
+  livemode?: boolean | null;
+  customerEmailSent?: boolean | null;
+  adminEmailSent?: boolean | null;
+  emailsClaimedAt?: string | null;
+  meta?: {
+    marketingConsent?: boolean | null;
+    fbp?: string | null;
+    fbc?: string | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customers".
+ */
+export interface Customer {
+  id: number;
+  email: string;
+  name?: string | null;
+  phone?: string | null;
+  country?: string | null;
+  stripeCustomerId?: string | null;
+  newsletter?: {
+    status?: ('subscribed' | 'unsubscribed') | null;
+    unsubscribedAt?: string | null;
+    unsubscribeToken?: string | null;
+  };
+  notes?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Sincronizate automat din Sameday, în fiecare noapte. Nu se editează de mână.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pickup-points".
+ */
+export interface PickupPoint {
+  id: number;
+  externalId: number;
+  name: string;
+  address: string;
+  city?: string | null;
+  county?: string | null;
+  postalCode?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  active?: boolean | null;
+  lastSeenAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Fiecare încasare: prima plată a comenzii și plățile lunare ale abonamentelor.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payments".
+ */
+export interface Payment {
+  id: number;
+  order: number | Order;
+  customer?: (number | null) | Customer;
+  kind: 'initial' | 'renewal';
+  sequence?: number | null;
+  amount: number;
+  currency?: string | null;
+  paidAt: string;
+  invoiceStatus?: ('none' | 'issuing' | 'issued' | 'failed' | 'needs-check' | 'skipped') | null;
+  invoice?: {
+    series?: string | null;
+    number?: string | null;
+    issuedAt?: string | null;
+    emailSentAt?: string | null;
+    error?: string | null;
+    attempts?: number | null;
+    retryable?: boolean | null;
+    dryRun?: boolean | null;
+  };
+  stripeKey: string;
+  stripeInvoiceId?: string | null;
+  stripePaymentIntentId?: string | null;
+  refundedAmount?: number | null;
+  refundedAt?: string | null;
+  livemode?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Câte un plic pe lună, pe fiecare comandă. Filtrează după ediție pentru expedițiile lunii.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "shipments".
+ */
+export interface Shipment {
+  id: number;
+  order: number | Order;
+  edition: string;
+  sequence: number;
+  customer?: (number | null) | Customer;
+  payment?: (number | null) | Payment;
+  carrier: 'posta-romana' | 'sameday';
+  deliveryType: 'home' | 'easybox' | 'international';
+  status: 'pending' | 'awb-issued' | 'sent' | 'delivered' | 'canceled';
+  recipientName?: string | null;
+  recipientPhone?: string | null;
+  recipientEmail?: string | null;
+  country?: string | null;
+  county?: string | null;
+  city?: string | null;
+  postalCode?: string | null;
+  address?: string | null;
+  lockerId?: number | null;
+  lockerName?: string | null;
+  lockerAddress?: string | null;
+  awb?: string | null;
+  awbIssuedAt?: string | null;
+  dryRun?: boolean | null;
+  awbError?: string | null;
+  notes?: string | null;
+  key: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Codurile de reducere de pe pagina de comandă. La salvare, codul se creează și în Stripe. După creare, condițiile nu se mai pot schimba (Stripe nu permite): poți doar dezactiva codul și crea altul.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "coupons".
+ */
+export interface Coupon {
+  id: number;
+  /**
+   * Ce scrie clientul. Litere, cifre, - și _ (se salvează cu majuscule). Ex.: PRIMALUNA, VARA-10.
+   */
+  code: string;
+  /**
+   * Debifat: codul nu mai merge pe site (și nici în Stripe).
+   */
+  active?: boolean | null;
+  /**
+   * Prima lună gratuită: abonamentul e cel normal, de 12 luni; prima plată e 0 lei pentru plan, iar din luna a doua se plătește automat prețul întreg.
+   */
+  kind: 'free-month' | 'percent' | 'amount';
+  percentOff?: number | null;
+  amountOff?: number | null;
+  /**
+   * La plata unică (un plic, integral) nu contează.
+   */
+  duration?: ('once' | 'forever') | null;
+  /**
+   * Bifat: reducerea acoperă și transportul (Sameday 20 lei, internațional 15 lei); la „Prima lună gratuită” clientul plătește 0 lei în prima lună, oricum alege livrarea. Nebifat: transportul se plătește normal.
+   */
+  includeShipping?: boolean | null;
+  lines: ('posta-lunii' | 'posta-secreta')[];
+  variants?: ('lunar' | 'anual-recurent' | 'anual-integral')[] | null;
+  /**
+   * Refuzat dacă pe emailul clientului există deja o comandă plătită.
+   */
+  firstOrderOnly?: boolean | null;
+  /**
+   * Gol = nelimitat.
+   */
+  maxRedemptions?: number | null;
+  /**
+   * Gol = fără termen.
+   */
+  expiresAt?: string | null;
+  /**
+   * Pentru cine e codul, din ce campanie etc. Nu o vede clientul.
+   */
+  notes?: string | null;
+  stripeCouponId?: string | null;
+  stripePromotionCodeId?: string | null;
+  livemode?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Declarații trimise prin funcția „Retrage-te din contract aici”. Rambursarea se face în cel mult 14 zile de la primire.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "withdrawals".
+ */
+export interface Withdrawal {
+  id: number;
+  reference: string;
+  name: string;
+  email: string;
+  product: 'single' | 'monthly' | 'annual';
+  contract: string;
+  address?: string | null;
+  message?: string | null;
+  status?: ('new' | 'processing' | 'refunded' | 'closed') | null;
+  acknowledgementSent?: boolean | null;
+  notes?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -206,55 +477,6 @@ export interface Media {
   };
 }
 /**
- * Comenzi noi primite prin Stripe. Plățile lunare următoare ale abonamentelor se văd în Stripe.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "orders".
- */
-export interface Order {
-  id: number;
-  reference: string;
-  status?: ('new' | 'active' | 'done' | 'cancelled') | null;
-  productLine?: ('posta-lunii' | 'posta-secreta') | null;
-  variant?: ('lunar' | 'anual-recurent' | 'anual-integral') | null;
-  amount?: number | null;
-  currency?: string | null;
-  name?: string | null;
-  email?: string | null;
-  phone?: string | null;
-  shippingAddress?: string | null;
-  notes?: string | null;
-  stripeSessionId: string;
-  stripeCustomerId?: string | null;
-  stripeSubscriptionId?: string | null;
-  livemode?: boolean | null;
-  customerEmailSent?: boolean | null;
-  adminEmailSent?: boolean | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Declarații trimise prin funcția „Retrage-te din contract aici”. Rambursarea se face în cel mult 14 zile de la primire.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "withdrawals".
- */
-export interface Withdrawal {
-  id: number;
-  reference: string;
-  name: string;
-  email: string;
-  product: 'single' | 'monthly' | 'annual';
-  contract: string;
-  address?: string | null;
-  message?: string | null;
-  status?: ('new' | 'processing' | 'refunded' | 'closed') | null;
-  acknowledgementSent?: boolean | null;
-  notes?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -279,20 +501,40 @@ export interface PayloadLockedDocument {
   id: number;
   document?:
     | ({
+        relationTo: 'orders';
+        value: number | Order;
+      } | null)
+    | ({
+        relationTo: 'payments';
+        value: number | Payment;
+      } | null)
+    | ({
+        relationTo: 'shipments';
+        value: number | Shipment;
+      } | null)
+    | ({
+        relationTo: 'customers';
+        value: number | Customer;
+      } | null)
+    | ({
+        relationTo: 'coupons';
+        value: number | Coupon;
+      } | null)
+    | ({
+        relationTo: 'withdrawals';
+        value: number | Withdrawal;
+      } | null)
+    | ({
+        relationTo: 'pickup-points';
+        value: number | PickupPoint;
+      } | null)
+    | ({
         relationTo: 'users';
         value: number | User;
       } | null)
     | ({
         relationTo: 'media';
         value: number | Media;
-      } | null)
-    | ({
-        relationTo: 'orders';
-        value: number | Order;
-      } | null)
-    | ({
-        relationTo: 'withdrawals';
-        value: number | Withdrawal;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -335,6 +577,223 @@ export interface PayloadMigration {
   batch?: number | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "orders_select".
+ */
+export interface OrdersSelect<T extends boolean = true> {
+  reference?: T;
+  status?: T;
+  productLine?: T;
+  paymentStatus?: T;
+  source?: T;
+  variant?: T;
+  amount?: T;
+  currency?: T;
+  planAmount?: T;
+  shippingAmount?: T;
+  discountAmount?: T;
+  couponCode?: T;
+  monthlyAmount?: T;
+  customer?: T;
+  name?: T;
+  email?: T;
+  phone?: T;
+  deliveryMethod?: T;
+  delivery?:
+    | T
+    | {
+        country?: T;
+        county?: T;
+        city?: T;
+        postalCode?: T;
+        street?: T;
+        details?: T;
+        pickupPoint?: T;
+        lockerId?: T;
+        lockerName?: T;
+        lockerAddress?: T;
+      };
+  shippingAddress?: T;
+  subscriptionStatus?: T;
+  envelopesTotal?: T;
+  firstEdition?: T;
+  renewalReminderSentAt?: T;
+  items?:
+    | T
+    | {
+        kind?: T;
+        name?: T;
+        quantity?: T;
+        unitAmount?: T;
+        id?: T;
+      };
+  notes?: T;
+  stripeSessionId?: T;
+  stripeCustomerId?: T;
+  stripeSubscriptionId?: T;
+  livemode?: T;
+  customerEmailSent?: T;
+  adminEmailSent?: T;
+  emailsClaimedAt?: T;
+  meta?:
+    | T
+    | {
+        marketingConsent?: T;
+        fbp?: T;
+        fbc?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payments_select".
+ */
+export interface PaymentsSelect<T extends boolean = true> {
+  order?: T;
+  customer?: T;
+  kind?: T;
+  sequence?: T;
+  amount?: T;
+  currency?: T;
+  paidAt?: T;
+  invoiceStatus?: T;
+  invoice?:
+    | T
+    | {
+        series?: T;
+        number?: T;
+        issuedAt?: T;
+        emailSentAt?: T;
+        error?: T;
+        attempts?: T;
+        retryable?: T;
+        dryRun?: T;
+      };
+  stripeKey?: T;
+  stripeInvoiceId?: T;
+  stripePaymentIntentId?: T;
+  refundedAmount?: T;
+  refundedAt?: T;
+  livemode?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "shipments_select".
+ */
+export interface ShipmentsSelect<T extends boolean = true> {
+  order?: T;
+  edition?: T;
+  sequence?: T;
+  customer?: T;
+  payment?: T;
+  carrier?: T;
+  deliveryType?: T;
+  status?: T;
+  recipientName?: T;
+  recipientPhone?: T;
+  recipientEmail?: T;
+  country?: T;
+  county?: T;
+  city?: T;
+  postalCode?: T;
+  address?: T;
+  lockerId?: T;
+  lockerName?: T;
+  lockerAddress?: T;
+  awb?: T;
+  awbIssuedAt?: T;
+  dryRun?: T;
+  awbError?: T;
+  notes?: T;
+  key?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customers_select".
+ */
+export interface CustomersSelect<T extends boolean = true> {
+  email?: T;
+  name?: T;
+  phone?: T;
+  country?: T;
+  stripeCustomerId?: T;
+  newsletter?:
+    | T
+    | {
+        status?: T;
+        unsubscribedAt?: T;
+        unsubscribeToken?: T;
+      };
+  notes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "coupons_select".
+ */
+export interface CouponsSelect<T extends boolean = true> {
+  code?: T;
+  active?: T;
+  kind?: T;
+  percentOff?: T;
+  amountOff?: T;
+  duration?: T;
+  includeShipping?: T;
+  lines?: T;
+  variants?: T;
+  firstOrderOnly?: T;
+  maxRedemptions?: T;
+  expiresAt?: T;
+  notes?: T;
+  stripeCouponId?: T;
+  stripePromotionCodeId?: T;
+  livemode?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "withdrawals_select".
+ */
+export interface WithdrawalsSelect<T extends boolean = true> {
+  reference?: T;
+  name?: T;
+  email?: T;
+  product?: T;
+  contract?: T;
+  address?: T;
+  message?: T;
+  status?: T;
+  acknowledgementSent?: T;
+  notes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pickup-points_select".
+ */
+export interface PickupPointsSelect<T extends boolean = true> {
+  externalId?: T;
+  name?: T;
+  address?: T;
+  city?: T;
+  county?: T;
+  postalCode?: T;
+  lat?: T;
+  lng?: T;
+  active?: T;
+  lastSeenAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -412,49 +871,6 @@ export interface MediaSelect<T extends boolean = true> {
               filename?: T;
             };
       };
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "orders_select".
- */
-export interface OrdersSelect<T extends boolean = true> {
-  reference?: T;
-  status?: T;
-  productLine?: T;
-  variant?: T;
-  amount?: T;
-  currency?: T;
-  name?: T;
-  email?: T;
-  phone?: T;
-  shippingAddress?: T;
-  notes?: T;
-  stripeSessionId?: T;
-  stripeCustomerId?: T;
-  stripeSubscriptionId?: T;
-  livemode?: T;
-  customerEmailSent?: T;
-  adminEmailSent?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "withdrawals_select".
- */
-export interface WithdrawalsSelect<T extends boolean = true> {
-  reference?: T;
-  name?: T;
-  email?: T;
-  product?: T;
-  contract?: T;
-  address?: T;
-  message?: T;
-  status?: T;
-  acknowledgementSent?: T;
-  notes?: T;
-  updatedAt?: T;
-  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

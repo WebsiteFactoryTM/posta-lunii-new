@@ -2,7 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 
 import { Footer } from '@/components/Footer'
-import { LEGAL_UPDATED } from '@/lib/legal'
+import { legalUpdated } from '@/lib/legal'
 import { getLanding, getSettings } from '@/lib/payload-content'
 
 type Props = {
@@ -41,7 +41,7 @@ export async function LegalPage({ title, intro, hideUpdated, children }: Props) 
       <main className="pl-legal pl-grain">
         <article className="pl-wrap pl-legal__doc">
           <h1 className="pl-h2">{title}</h1>
-          {hideUpdated ? null : <p className="pl-legal__updated">Ultima actualizare: {LEGAL_UPDATED}</p>}
+          {hideUpdated ? null : <p className="pl-legal__updated">Ultima actualizare: {legalUpdated()}</p>}
           {intro ? <div className="pl-legal__intro">{intro}</div> : null}
           {children}
         </article>

@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 
-import { CONSENT_COOKIE, CONSENT_MAX_AGE_DAYS, CONSENT_VERSION, GA_MEASUREMENT_ID } from '@/lib/legal'
+import { CONSENT_COOKIE, CONSENT_MAX_AGE_DAYS, CONSENT_VERSION, GA_MEASUREMENT_ID, trackingBlockedHere } from '@/lib/legal'
 import { disableMetaPixel, enableMetaPixel } from '@/lib/meta-pixel'
 
 /**
@@ -80,6 +80,7 @@ function gtag(...args: unknown[]) {
 let gaLoaded = false
 
 function enableAnalytics() {
+  if (trackingBlockedHere()) return
   const w = window as unknown as GtagWindow
   w[`ga-disable-${GA_MEASUREMENT_ID}`] = false
   gtag('consent', 'update', { analytics_storage: 'granted' })

@@ -3,6 +3,7 @@ import Link from 'next/link'
 
 import { LegalPage, LegalSection, LegalToc } from '@/components/LegalPage'
 import { ANPC, COMPANY, WITHDRAWAL_HREF } from '@/lib/legal'
+import { checkoutOnsite } from '@/lib/site-texts'
 
 export const metadata: Metadata = {
   title: 'Termeni și condiții',
@@ -32,6 +33,8 @@ const SECTIONS = [
 ]
 
 export default function TermsPage() {
+  // Versiunea cu checkout-ul de pe site (F2-10): livrarea, codurile, factura.
+  const onsite = checkoutOnsite()
   return (
     <LegalPage
       title="Termeni și condiții"
@@ -87,11 +90,26 @@ export default function TermsPage() {
           <li>Abonament de 12 luni, plată integrală: 660 lei, plătiți o singură dată.</li>
           <li>Abonament de 12 luni, plată lunară: 55 lei pe lună, 12 plăți.</li>
         </ul>
-        <p>
-          Prețurile sunt în lei (RON) și sunt prețuri finale. {COMPANY.shortName} nu este înregistrată în scopuri de TVA,
-          așa că prețurile nu conțin TVA. Prețul include livrarea prin poștă la o adresă din România — nu există alte
-          costuri adăugate la plată.
-        </p>
+        {onsite ? (
+          <>
+            <p>
+              Prețurile sunt în lei (RON) și sunt prețuri finale. {COMPANY.shortName} nu este înregistrată în scopuri de
+              TVA, așa că prețurile nu conțin TVA. Prețurile includ livrarea prin Poșta Română în România.
+            </p>
+            <p>
+              Livrarea prin curier Sameday (la adresă sau la un easybox) costă 20 lei în plus pe plic, iar livrarea în
+              afara României costă 15 lei în plus pe plic. Transportul se vede separat la comandă și se plătește odată cu
+              fiecare plată (la plata integrală, pentru toate cele 12 plicuri).
+            </p>
+            <p>Codurile de reducere se introduc la comandă, iar condițiile lor se afișează înainte de plată.</p>
+          </>
+        ) : (
+          <p>
+            Prețurile sunt în lei (RON) și sunt prețuri finale. {COMPANY.shortName} nu este înregistrată în scopuri de TVA,
+            așa că prețurile nu conțin TVA. Prețul include livrarea prin poștă la o adresă din România — nu există alte
+            costuri adăugate la plată.
+          </p>
+        )}
         <p>
           Putem schimba prețurile pentru comenzile viitoare. Schimbarea nu afectează comenzile deja plătite și nici
           abonamentele în curs, pentru care prețul rămâne cel de la data comenzii până la sfârșitul celor 12 luni.
@@ -99,35 +117,55 @@ export default function TermsPage() {
       </LegalSection>
 
       <LegalSection id="comanda" title="5. Comanda și încheierea contractului">
-        <ol>
-          <li>Alegi produsul în secțiunea „Prețuri” și, pentru abonament, modul de plată (lunar sau integral).</li>
-          <li>Bifezi acordul cu acești termeni și apeși butonul de comandă.</li>
-          <li>
-            Ești dus pe pagina de plată securizată Stripe, unde completezi adresa de livrare, datele de contact și datele
-            cardului și confirmi plata.
-          </li>
-        </ol>
+        {onsite ? (
+          <ol>
+            <li>Alegi produsul în secțiunea „Prețuri” și, pentru abonament, modul de plată (lunar sau integral).</li>
+            <li>
+              Pe pagina de comandă completezi datele de contact, alegi livrarea, scrii adresa sau alegi easybox-ul și,
+              dacă ai unul, introduci un cod de reducere.
+            </li>
+            <li>Bifezi acordul cu acești termeni și apeși butonul de plată.</li>
+            <li>Ești dus pe pagina de plată securizată Stripe, unde completezi datele cardului și confirmi plata.</li>
+          </ol>
+        ) : (
+          <ol>
+            <li>Alegi produsul în secțiunea „Prețuri” și, pentru abonament, modul de plată (lunar sau integral).</li>
+            <li>Bifezi acordul cu acești termeni și apeși butonul de comandă.</li>
+            <li>
+              Ești dus pe pagina de plată securizată Stripe, unde completezi adresa de livrare, datele de contact și datele
+              cardului și confirmi plata.
+            </li>
+          </ol>
+        )}
         <p>
-          Contractul se încheie în momentul în care plata este confirmată. Primești pe email confirmarea plății (chitanța
-          Stripe), care conține detaliile comenzii. Te rugăm să verifici că adresa de livrare și emailul sunt corecte;
-          dacă ai greșit ceva, scrie-ne cât mai repede la <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>.
+          Contractul se încheie în momentul în care plata este confirmată.{' '}
+          {onsite
+            ? 'Primești pe email confirmarea comenzii, cu detaliile ei, apoi factura.'
+            : 'Primești pe email confirmarea plății (chitanța Stripe), care conține detaliile comenzii.'}{' '}
+          Te rugăm să verifici că adresa de livrare și emailul sunt corecte; dacă ai greșit ceva, scrie-ne cât mai
+          repede la <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>.
         </p>
         <p>
-          Putem refuza sau anula o comandă doar pentru motive întemeiate (de exemplu, o adresă de livrare din afara
-          României sau o suspiciune de fraudă). În acest caz îți returnăm integral suma plătită.
+          Putem refuza sau anula o comandă doar pentru motive întemeiate (de exemplu,{' '}
+          {onsite ? 'o adresă din afara zonelor în care livrăm' : 'o adresă de livrare din afara României'} sau o
+          suspiciune de fraudă). În acest caz îți returnăm integral suma plătită.
         </p>
       </LegalSection>
 
       <LegalSection id="plata" title="6. Plata">
         <p>
-          Plățile sunt procesate de Stripe, un procesator de plăți autorizat. Poți plăti cu cardul sau cu alte metode
-          afișate pe pagina Stripe (de exemplu Apple Pay sau Google Pay). Noi nu vedem și nu stocăm datele complete ale
-          cardului tău.
+          Plățile sunt procesate de Stripe, un procesator de plăți autorizat.{' '}
+          {onsite
+            ? 'Poți plăti cu cardul, inclusiv prin Apple Pay sau Google Pay.'
+            : 'Poți plăti cu cardul sau cu alte metode afișate pe pagina Stripe (de exemplu Apple Pay sau Google Pay).'}{' '}
+          Noi nu vedem și nu stocăm datele complete ale cardului tău.
         </p>
         <p>
           Plata se face în lei. Dacă cardul tău este în altă monedă, banca ta sau Stripe pot aplica un curs de schimb și
-          eventuale comisioane de conversie, afișate pe pagina de plată. Documentul fiscal pentru plată ți se transmite pe
-          email, potrivit legii.
+          eventuale comisioane de conversie, afișate pe pagina de plată.{' '}
+          {onsite
+            ? 'Pentru fiecare plată îți trimitem factura pe email, în format PDF.'
+            : 'Documentul fiscal pentru plată ți se transmite pe email, potrivit legii.'}
         </p>
       </LegalSection>
 
@@ -167,16 +205,29 @@ export default function TermsPage() {
 
       <LegalSection id="livrare" title="8. Livrarea">
         <ul>
-          <li>Livrăm doar la adrese din România, prin servicii poștale (de regulă Poșta Română).</li>
+          {onsite ? (
+            <li>
+              Livrăm în România și în țările Europei, Canada și SUA. În România: prin Poșta Română (inclus în preț) sau, la
+              alegere, prin curier Sameday, la adresă sau la un easybox. În afara României: doar prin Poșta Română.
+            </li>
+          ) : (
+            <li>Livrăm doar la adrese din România, prin servicii poștale (de regulă Poșta Română).</li>
+          )}
           <li>
             Plicul fiecărei luni este expediat la finalul lunii precedente, ca să ajungă la tine la începutul lunii
             ediției. Comenzile plătite după expedierea unei ediții intră în următoarea expediere.
           </li>
           <li>
-            Termenul de livrare depinde de serviciul poștal și este, de regulă, de câteva zile lucrătoare de la
-            expediere. În orice caz, livrarea are loc în cel mult 30 de zile de la încheierea contractului pentru prima
-            ediție, respectiv de la data expedierii pentru edițiile următoare.
+            Termenul de livrare depinde de serviciul {onsite ? 'de livrare ales' : 'poștal'} și este, de regulă, de câteva
+            zile lucrătoare de la expediere. În orice caz, livrarea are loc în cel mult 30 de zile de la încheierea
+            contractului pentru prima ediție, respectiv de la data expedierii pentru edițiile următoare.
           </li>
+          {onsite ? (
+            <>
+              <li>La easybox, Sameday îți trimite codul de deschidere prin SMS sau email.</li>
+              <li>În afara României, livrarea poate dura mai mult, în funcție de poșta țării de destinație.</li>
+            </>
+          ) : null}
           <li>
             Dacă un plic nu ajunge în termen de 15 zile lucrătoare de la expediere, scrie-ne. Îl retrimitem sau, dacă
             preferi, îți returnăm contravaloarea ediției respective.

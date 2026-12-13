@@ -1,17 +1,22 @@
 'use client'
 
 import Image from 'next/image'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 
 import { postaSecreta } from '@/content/posta-secreta'
 import { encodeCheckoutRef } from '@/lib/checkout'
 import { readMetaIds, trackMeta } from '@/lib/meta-pixel'
 import type { PostaSecretaCheckoutUrls } from '@/lib/posta-secreta-checkout'
 import { POSTA_SECRETA_PLANS, type PostaSecretaPlanKey } from '@/lib/posta-secreta-plans'
+import { ONSITE_DELIVERY } from '@/lib/site-texts'
 import { hasMarketingConsent } from '../CookieConsent'
 import { TermsGate, useTerms } from '../TermsConsent'
 
-type Props = { checkoutUrls: PostaSecretaCheckoutUrls }
+type Props = {
+  checkoutUrls: PostaSecretaCheckoutUrls
+  /** `CHECKOUT_ONSITE=1`: butoanele duc la `/comanda` (pe site), nu la linkurile Stripe. */
+  onsite?: boolean
+}
 type OptionKey = keyof typeof postaSecreta.pricing.subscription.options
 
 const { pricing } = postaSecreta
@@ -32,16 +37,19 @@ function CtaLabel({ label }: { label: string }) {
 /** Butonul de plată: Payment Link Stripe, oprit cât timp Termenii nu sunt acceptați. */
 function CheckoutLink({
   planKey,
-  url,
+  url: stripeUrl,
   className,
   label,
+  onsite,
 }: {
   planKey: PostaSecretaPlanKey
   url: string | null
   className: string
   label: string
+  onsite: boolean
 }) {
   const { requireAcceptance } = useTerms()
+  const url = onsite ? `/comanda?linie=posta-secreta&varianta=${POSTA_SECRETA_PLANS[planKey].variant}` : stripeUrl
 
   return (
     <a
@@ -49,7 +57,8 @@ function CheckoutLink({
       href={url ?? '#preturi'}
       data-plan={planKey}
       onClick={(event) => {
-        if (!requireAcceptance()) {
+        // Pe site, Termenii se acceptă în pagina de comandă.
+        if (!onsite && !requireAcceptance()) {
           event.preventDefault()
           return
         }
@@ -70,6 +79,7 @@ function CheckoutLink({
           currency: 'RON',
           value: plan.price,
         })
+        if (onsite) return
 
         // Ca la Poșta Lunii: linia de produs, varianta și (cu acord de marketing)
         // _fbp/_fbc ajung în Stripe ca client_reference_id, apoi în webhook.
@@ -86,21 +96,22 @@ function CheckoutLink({
         )
         event.currentTarget.href = target.toString()
       }}
-      {...(url ? { rel: 'noopener', target: '_blank' } : {})}
+      {...(url && !onsite ? { rel: 'noopener', target: '_blank' } : {})}
     >
       <CtaLabel label={label} />
     </a>
   )
 }
 
-export function PostaSecretaPricing({ checkoutUrls }: Props) {
+export function PostaSecretaPricing({ checkoutUrls, onsite = false }: Props) {
+  const Gate = onsite ? Fragment : TermsGate
   const { single, subscription } = pricing
   const [option, setOption] = useState<OptionKey>(subscription.defaultOption)
   const selected = subscription.options[option]
   const optionKeys = Object.keys(subscription.options) as OptionKey[]
 
   return (
-    <TermsGate>
+    <Gate>
       <div className="ps-pricing-grid">
         <article className="ps-price-card pl-reveal">
           <Image
@@ -126,10 +137,11 @@ export function PostaSecretaPricing({ checkoutUrls }: Props) {
               <li key={bullet}>{bullet}</li>
             ))}
           </ul>
-          <p className="ps-included">{pricing.included}</p>
+          <p className="ps-included">{onsite ? ONSITE_DELIVERY.priceLine : pricing.included}</p>
           <CheckoutLink
             planKey={single.planKey}
             url={checkoutUrls[single.planKey]}
+            onsite={onsite}
             className="ps-btn--outline"
             label={single.cta}
           />
@@ -161,15 +173,16 @@ export function PostaSecretaPricing({ checkoutUrls }: Props) {
               <li key={bullet}>{bullet}</li>
             ))}
           </ul>
-          <p className="ps-included">{pricing.included}</p>
+          <p className="ps-included">{onsite ? ONSITE_DELIVERY.priceLine : pricing.included}</p>
           <CheckoutLink
             planKey={selected.planKey}
             url={checkoutUrls[selected.planKey]}
+            onsite={onsite}
             className="ps-btn--sage"
             label={subscription.cta}
           />
         </article>
       </div>
-    </TermsGate>
+    </Gate>
   )
 }

@@ -1,0 +1,189 @@
+/* Fișa comenzii, panoul AWB și „Expedițiile lunii” (componentele din src/components/admin). */
+
+.pl-adm {
+  --pl-adm-gap: 12px;
+  display: grid;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.pl-adm__card {
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-m, 6px);
+  background: var(--theme-elevation-0);
+  padding: 16px 18px;
+}
+
+.pl-adm__card h3,
+.pl-adm__card h4 {
+  margin: 0 0 10px;
+}
+
+.pl-adm__grid {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 900px) {
+  .pl-adm__grid--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.pl-adm__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.pl-adm__head h3 {
+  margin: 0;
+}
+
+.pl-adm__muted {
+  color: var(--theme-elevation-500);
+  font-size: 13px;
+}
+
+.pl-adm__dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.pl-adm__dl dt {
+  color: var(--theme-elevation-500);
+}
+
+.pl-adm__dl dd {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.pl-adm__badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 18px;
+  background: var(--theme-elevation-100);
+  color: var(--theme-elevation-800);
+  white-space: nowrap;
+}
+
+.pl-adm__badge--ok {
+  background: var(--theme-success-100);
+  color: var(--theme-success-750, var(--theme-success-800));
+}
+
+.pl-adm__badge--warn {
+  background: var(--theme-warning-100);
+  color: var(--theme-warning-800);
+}
+
+.pl-adm__badge--err {
+  background: var(--theme-error-100);
+  color: var(--theme-error-800);
+}
+
+.pl-adm__table-wrap {
+  overflow-x: auto;
+}
+
+.pl-adm__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.pl-adm__table th,
+.pl-adm__table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--theme-elevation-100);
+  vertical-align: middle;
+}
+
+.pl-adm__table th {
+  color: var(--theme-elevation-500);
+  font-weight: 500;
+}
+
+.pl-adm__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.pl-adm__result {
+  font-size: 12px;
+}
+
+.pl-adm__result--ok {
+  color: var(--theme-success-750, var(--theme-success-800));
+}
+
+.pl-adm__result--err {
+  color: var(--theme-error-650, var(--theme-error-700));
+}
+
+.pl-adm__result--warn {
+  color: var(--theme-warning-750, var(--theme-warning-800));
+}
+
+.pl-adm__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pl-adm__stat {
+  min-width: 130px;
+  padding: 10px 14px;
+  border-radius: var(--style-radius-m, 6px);
+  background: var(--theme-elevation-50);
+}
+
+.pl-adm__stat strong {
+  display: block;
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.pl-adm__notice {
+  padding: 10px 14px;
+  border-radius: var(--style-radius-m, 6px);
+  background: var(--theme-warning-100);
+  color: var(--theme-warning-800);
+  font-size: 13px;
+}
+
+.pl-adm__month {
+  padding: 4px 8px;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-s, 4px);
+  background: var(--theme-input-bg, var(--theme-elevation-0));
+  color: var(--theme-text);
+  font: inherit;
+  color-scheme: light dark;
+}
+
+.pl-adm__actions .pl-adm__danger,
+.pl-adm__actions .pl-adm__danger:hover {
+  background: var(--theme-error-500);
+  border-color: var(--theme-error-500);
+  color: #fff;
+}
+
+.pl-adm__mini {
+  padding: 4px 6px;
+  border: 1px solid var(--theme-elevation-250);
+  border-radius: var(--style-radius-s, 4px);
+  background: var(--theme-input-bg, var(--theme-elevation-0));
+  color: var(--theme-text);
+  font-size: 13px;
+}

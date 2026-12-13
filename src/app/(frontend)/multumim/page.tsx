@@ -48,8 +48,9 @@ export default async function ThankYouPage({ searchParams }: Props) {
                 {secret ? 'Mulțumim! Comanda ta e confirmată' : 'Mulțumim! Plicul tău e pe drum spre lună'}
               </h1>
               <p className="pl-closing__for">
-                Plata de {formatAmount(info.value, info.currency)} (varianta {info.contentName}) a fost confirmată. Vei
-                primi pe email confirmarea plății.
+                {info.paid > 0
+                  ? `Plata de ${formatAmount(info.paid, info.currency)} (varianta ${info.contentName}) a fost confirmată. Vei primi pe email confirmarea plății.`
+                  : `Comanda ta (varianta ${info.contentName}) a fost confirmată, fără nimic de plată acum. Vei primi pe email confirmarea, cu data primei plăți.`}
               </p>
             </>
           ) : (

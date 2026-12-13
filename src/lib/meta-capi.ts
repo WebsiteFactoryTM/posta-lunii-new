@@ -78,6 +78,8 @@ export async function sendPurchaseToMeta(
 ): Promise<CapiResult> {
   const token = process.env.META_CAPI_ACCESS_TOKEN
   if (!token) return { sent: false, reason: 'META_CAPI_ACCESS_TOKEN lipsește' }
+  // Comenzile de pe previzualizare nu ajung în campanii; doar în „Test events”, cu codul de test.
+  if (process.env.VERCEL_ENV === 'preview' && !process.env.META_TEST_EVENT_CODE) return { sent: false, reason: 'previzualizare fără META_TEST_EVENT_CODE' }
 
   const body: Record<string, unknown> = {
     data: [
@@ -111,11 +113,15 @@ export async function sendPurchaseToMeta(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
       cache: 'no-store',
+      signal: AbortSignal.timeout(15_000),
     },
   )
   const json = await response.json().catch(() => null)
+  // 4xx (token expirat, eveniment respins) nu trece la o reîncercare: nu cerem lui Stripe să
+  // retrimită comanda zile întregi. Doar 5xx (și erorile de rețea) se reîncearcă.
+  if (response.status >= 400 && response.status < 500) return { sent: false as const, reason: `Meta CAPI ${response.status}: ${JSON.stringify(json)}` }
   if (!response.ok) {
     throw new Error(`Meta CAPI ${response.status}: ${JSON.stringify(json)}`)
   }
-  return { sent: true, response: json }
+  return { sent: true as const, response: json }
 }

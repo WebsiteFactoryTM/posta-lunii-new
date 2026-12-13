@@ -7,7 +7,11 @@ import { readMetaIds, trackMeta } from '@/lib/meta-pixel'
 import { hasMarketingConsent } from './CookieConsent'
 import { useTerms } from './TermsConsent'
 
-type Props = { plan: Plan }
+type Props = {
+  plan: Plan
+  /** `CHECKOUT_ONSITE=1`: butonul duce la `/comanda` (pe site), nu la linkul Stripe. */
+  onsite?: boolean
+}
 
 const isExternal = (url: string) => /^https?:\/\//.test(url)
 
@@ -19,15 +23,18 @@ const isStripeLink = (url: string) => /^https:\/\/buy\.stripe\.com\//.test(url)
  * plată (ex. lunar / integral), afișează întâi un selector, iar butonul duce la
  * linkul variantei alese.
  */
-export function PlanCheckout({ plan }: Props) {
+export function PlanCheckout({ plan, onsite = false }: Props) {
   const name = useId()
-  const options = (plan.paymentOptions ?? []).filter((option) => option.label && option.checkoutUrl)
+  // Pe site (`/comanda`) linkurile Stripe nu mai contează: o variantă fără link rămâne în selector.
+  const options = (plan.paymentOptions ?? []).filter((option) => option.label && (onsite || option.checkoutUrl))
   const [selected, setSelected] = useState(0)
   const { requireAcceptance } = useTerms()
 
   const hasChoice = options.length >= 2
-  const href = (hasChoice ? options[selected]?.checkoutUrl : plan.checkoutUrl) || '#'
   const variant = checkoutVariant(plan, hasChoice ? options[selected] : undefined)
+  const href = onsite
+    ? `/comanda?linie=posta-lunii&varianta=${variant.key}`
+    : (hasChoice ? options[selected]?.checkoutUrl : plan.checkoutUrl) || '#'
 
   return (
     <>
@@ -55,7 +62,8 @@ export function PlanCheckout({ plan }: Props) {
         className={`pl-btn ${plan.featured ? 'pl-btn--gold' : 'pl-btn--ghost'} pl-btn--block`}
         href={href}
         onClick={(event) => {
-          if (!requireAcceptance()) {
+          // Pe site, Termenii se acceptă în pagina de comandă.
+          if (!onsite && !requireAcceptance()) {
             event.preventDefault()
             return
           }

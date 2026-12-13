@@ -12,10 +12,16 @@ import { Users } from '@/collections/Users'
 import { Media } from '@/collections/Media'
 import { Orders } from '@/collections/Orders'
 import { Withdrawals } from '@/collections/Withdrawals'
+import { Customers } from '@/collections/Customers'
+import { Payments } from '@/collections/Payments'
+import { Shipments } from '@/collections/Shipments'
+import { PickupPoints } from '@/collections/PickupPoints'
+import { Coupons } from '@/collections/Coupons'
 import { Settings } from '@/globals/Settings'
 import { Navigation } from '@/globals/Navigation'
 import { Landing } from '@/globals/Landing'
 import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME } from '@/lib/email'
+import { withTestInbox } from '@/lib/email-test-mode'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -27,7 +33,7 @@ export default buildConfig({
       titleSuffix: ' · Poșta Lunii',
     },
   },
-  collections: [Users, Media, Orders, Withdrawals],
+  collections: [Orders, Payments, Shipments, Customers, Coupons, Withdrawals, PickupPoints, Users, Media],
   globals: [Landing, Navigation, Settings],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
@@ -39,14 +45,17 @@ export default buildConfig({
     push: false,
   }),
   // Emailuri prin Resend (confirmări de comandă și de retragere). Fără cheie,
-  // Payload doar scrie emailurile în consolă.
+  // Payload doar scrie emailurile în consolă. Pe previzualizare, toate merg la
+  // căsuța de test (`lib/email-test-mode.ts`), niciodată la clienți.
   ...(process.env.RESEND_API_KEY
     ? {
-        email: resendAdapter({
-          apiKey: process.env.RESEND_API_KEY,
-          defaultFromAddress: EMAIL_FROM_ADDRESS,
-          defaultFromName: EMAIL_FROM_NAME,
-        }),
+        email: withTestInbox(
+          resendAdapter({
+            apiKey: process.env.RESEND_API_KEY,
+            defaultFromAddress: EMAIL_FROM_ADDRESS,
+            defaultFromName: EMAIL_FROM_NAME,
+          }),
+        ),
       }
     : {}),
   sharp,

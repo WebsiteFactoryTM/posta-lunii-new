@@ -1,0 +1,160 @@
+/* ============================================================
+   Poșta Lunii — pagina de comandă (/comanda)
+   Mobile-first. Culorile vin doar din tokens.css.
+   ============================================================ */
+
+.pl-co-page { min-height: 100vh; background: var(--paper-100); }
+.pl-co-wrap { padding-top: 28px; padding-bottom: 120px; }
+.pl-co__title { margin: 0 0 20px; font-size: clamp(30px, 6vw, 42px); }
+
+.pl-co { display: grid; gap: 18px; align-items: start; }
+.pl-co__main { display: grid; gap: 16px; min-width: 0; }
+.pl-co__side { min-width: 0; }
+
+.pl-co__card { padding: 20px 18px; border-radius: 14px; background: var(--paper-50); box-shadow: 0 0 0 1px var(--line) inset; }
+.pl-co__card--slim { padding: 14px 18px; }
+.pl-co__h { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-family: var(--serif); font-variation-settings: "SOFT" 100, "opsz" 36;
+  font-weight: 500; font-size: 22px; line-height: 1.2; }
+.pl-co__step { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--night-900);
+  color: var(--on-night); font: 600 14px/1 var(--sans); }
+.pl-co__hint { margin: 12px 0 0; font-size: 15px; color: var(--ink-600); }
+.pl-co__optional { font-weight: 400; color: var(--ink-600); }
+.pl-co__notice { margin: 0; padding: 14px 18px; border-radius: 12px; background: #FFF6E2; box-shadow: 0 0 0 1.5px var(--moon-500) inset; font-size: 16px; }
+
+/* Linia de produs: control segmentat */
+.pl-co__lines { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 0 14px; padding: 4px; border-radius: 12px; background: var(--paper-200); }
+.pl-co__line { position: relative; display: grid; place-items: center; min-height: 48px; padding: 6px 8px; border-radius: 9px; cursor: pointer;
+  text-align: center; font-size: 14px; line-height: 1.3; color: var(--ink-600); transition: background-color .2s, color .2s; }
+.pl-co__line input { position: absolute; opacity: 0; pointer-events: none; }
+.pl-co__line b { display: block; font-size: 15px; color: var(--ink-900); }
+.pl-co__line:has(input:checked) { background: var(--paper-50); color: var(--ink-900); box-shadow: 0 1px 3px rgba(27,24,54,.12); }
+.pl-co__line:has(input:focus-visible) { outline: 3px solid var(--night-700); outline-offset: 2px; }
+
+/* Opțiuni radio mari (variantă, livrare) */
+.pl-co__options, .pl-co__methods { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.pl-co__methods { margin-top: 18px; }
+.pl-co__legend { padding: 0; margin-bottom: 10px; font-size: 15px; font-weight: 600; }
+.pl-co__option, .pl-co__method { display: flex; align-items: flex-start; gap: 14px; min-height: 56px; padding: 14px 16px; border-radius: 12px; cursor: pointer;
+  background: var(--paper-100); box-shadow: 0 0 0 1px var(--line) inset; transition: box-shadow .2s, background-color .2s; }
+.pl-co__option:hover, .pl-co__method:hover { box-shadow: 0 0 0 1.5px var(--moon-500) inset; }
+.pl-co__option:has(input:checked), .pl-co__method:has(input:checked) { background: #FFF6E2; box-shadow: 0 0 0 2px var(--moon-500) inset; }
+.pl-co__option:has(input:focus-visible), .pl-co__method:has(input:focus-visible) { outline: 3px solid var(--night-700); outline-offset: 2px; }
+.pl-co__option input, .pl-co__method input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--moon-ink); }
+.pl-co__option-text, .pl-co__method-text { flex: 1; display: grid; gap: 2px; min-width: 0; line-height: 1.4; }
+.pl-co__option-text b, .pl-co__method-text b { font-weight: 600; }
+.pl-co__option-text > span, .pl-co__method-text > span:last-child { font-size: 15px; color: var(--ink-600); }
+.pl-co__method-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.pl-co__price { font-weight: 600; color: var(--ink-900); white-space: nowrap; }
+.pl-co__price.is-free { color: var(--olive-700); }
+
+/* Câmpuri */
+.pl-co .pl-field input, .pl-co .pl-field select { min-height: 48px; width: 100%; }
+.pl-co .pl-field select { appearance: none; padding-right: 40px; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' fill='none' stroke='%235b5561' stroke-width='1.6'/></svg>");
+  background-repeat: no-repeat; background-position: right 16px center; }
+.pl-co .pl-field [aria-invalid="true"] { box-shadow: 0 0 0 2px var(--brick-600) inset; background-color: #FBEFE9; }
+/* Focus pe un câmp greșit: conturul de focus rămâne vizibil peste roșu. */
+.pl-co .pl-field [aria-invalid="true"]:focus-visible { outline: 3px solid var(--night-700); outline-offset: 2px; }
+.pl-co__grid { display: grid; gap: 16px; }
+.pl-co__full { grid-column: 1 / -1; }
+
+/* Easybox ales */
+.pl-co__easybox { display: grid; gap: 12px; justify-items: start; margin-top: 16px; }
+.pl-co__locker { display: grid; gap: 2px; width: 100%; padding: 14px 16px; border-radius: 12px; background: var(--paper-100); box-shadow: 0 0 0 1px var(--line) inset; font-size: 15px; color: var(--ink-600); }
+.pl-co__locker-name { font-weight: 600; color: var(--ink-900); }
+
+/* Cod de reducere */
+.pl-co__link { min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; font: 600 16px/1.4 var(--sans); color: var(--moon-ink);
+  text-decoration: underline; text-underline-offset: 4px; }
+.pl-co__coupon-row { display: flex; gap: 10px; }
+.pl-co__coupon-row input { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: .06em; }
+.pl-co__coupon-row .pl-btn { flex: none; min-height: 48px; }
+.pl-co__ok { font-size: 15px; font-weight: 600; color: var(--olive-700); }
+
+/* Sumar */
+.pl-co__summary { padding: 20px 18px; border-radius: 14px; background: var(--paper-50); box-shadow: 0 0 0 1px var(--line) inset; }
+.pl-co__lines-sum { display: grid; margin: 0; }
+.pl-co__lines-sum > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.pl-co__lines-sum dt { color: var(--ink-600); }
+.pl-co__lines-sum dd { margin: 0; font-weight: 600; white-space: nowrap; }
+.pl-co__discount dd { color: var(--olive-700); }
+.pl-co__total { border-bottom: 0 !important; padding-top: 14px !important; font-size: 18px !important; }
+.pl-co__total dt { color: var(--ink-900) !important; font-weight: 600; }
+.pl-co__total dd { font-family: var(--serif); font-size: 24px; font-weight: 500; }
+.pl-co__recurring { margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: var(--ink-600); }
+.pl-co .pl-terms { margin: 18px 0 0; padding: 14px 16px; background: var(--paper-100); }
+.pl-co .pl-terms__label { font-size: 15px; }
+.pl-co__fine { margin: 10px 0 0; font-size: 14px; color: var(--ink-600); }
+.pl-co__alert { margin: 14px 0 0; padding: 12px 16px; border-radius: 10px; background: #FBEFE9; color: var(--brick-600); font-weight: 600; font-size: 15px; }
+.pl-co__pay { margin-top: 18px; }
+.pl-co__pay[disabled] { cursor: progress; opacity: .8; }
+.pl-co__secure { margin: 10px 0 0; text-align: center; font-size: 14px; color: var(--ink-600); }
+
+/* Bara fixă de pe telefon */
+.pl-co__bar { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom, 0px)); background: rgba(251,247,238,.96);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 -1px 0 var(--line), 0 -10px 30px -18px rgba(27,24,54,.35); }
+.pl-co__bar-total { display: grid; line-height: 1.2; }
+.pl-co__bar-total span { font-size: 13px; color: var(--ink-600); }
+.pl-co__bar-total b { font-family: var(--serif); font-size: 22px; font-weight: 500; }
+.pl-co__bar .pl-btn { min-height: 48px; }
+
+.pl-co-foot { padding: 28px 0 110px; border-top: 1px solid var(--line); }
+.pl-co-foot .pl-wrap { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; font-size: 14px; }
+.pl-co-foot a { color: var(--ink-600); text-underline-offset: 4px; }
+
+/* Selectorul de easybox (dialog) */
+.pl-ebx { width: 100%; max-width: 640px; height: 100%; max-height: 100%; margin: 0; padding: 0; border: 0; background: var(--paper-50); color: var(--ink-900); }
+.pl-ebx::backdrop { background: rgba(27,24,54,.55); }
+.pl-ebx__inner { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 16px var(--gutter) 20px; }
+.pl-ebx__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pl-ebx__head .pl-co__h { margin: 0; }
+.pl-ebx__close { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--paper-200); cursor: pointer;
+  font: 400 28px/1 var(--sans); color: var(--ink-900); }
+.pl-ebx__close:focus-visible { outline: 3px solid var(--night-700); outline-offset: 2px; }
+.pl-ebx__search { display: flex; gap: 10px; align-items: stretch; }
+.pl-ebx__search .pl-field { flex: 1; min-width: 0; }
+.pl-ebx__search input { min-height: 48px; width: 100%; }
+.pl-ebx__search .pl-btn { flex: none; min-height: 48px; }
+.pl-ebx__tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--paper-200); }
+.pl-ebx__tab { min-height: 44px; border: 0; border-radius: 9px; background: transparent; cursor: pointer; font: 600 15px/1 var(--sans); color: var(--ink-600); }
+.pl-ebx__tab.is-active { background: var(--paper-50); color: var(--ink-900); box-shadow: 0 1px 3px rgba(27,24,54,.12); }
+.pl-ebx__tab:focus-visible { outline: 3px solid var(--night-700); outline-offset: 2px; }
+.pl-ebx__status { margin: 0; font-size: 14px; color: var(--ink-600); }
+.pl-ebx__list { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; display: grid; align-content: start; gap: 8px; }
+.pl-ebx__item { display: grid; gap: 2px; width: 100%; min-height: 56px; padding: 12px 14px; border: 0; border-radius: 12px; text-align: left; cursor: pointer;
+  background: var(--paper-100); box-shadow: 0 0 0 1px var(--line) inset; font: 400 15px/1.4 var(--sans); color: var(--ink-600); }
+.pl-ebx__item b { font-weight: 600; color: var(--ink-900); }
+.pl-ebx__item:hover { box-shadow: 0 0 0 1.5px var(--moon-500) inset; }
+.pl-ebx__item.is-selected { background: #FFF6E2; box-shadow: 0 0 0 2px var(--moon-500) inset; }
+.pl-ebx__item:focus-visible { outline: 3px solid var(--night-700); outline-offset: 2px; }
+.pl-ebx__map-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.pl-ebx__map { flex: 1; min-height: 300px; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--line) inset; }
+.pl-ebx__candidate { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; padding: 12px 14px; border-radius: 12px;
+  background: #FFF6E2; box-shadow: 0 0 0 2px var(--moon-500) inset; font-size: 15px; }
+.pl-ebx__candidate > span { display: grid; gap: 2px; color: var(--ink-600); }
+.pl-ebx__candidate b { color: var(--ink-900); }
+
+/* Pinurile hărții (divIcon) */
+.pl-pin { display: block; width: 26px; height: 26px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--night-700);
+  box-shadow: 0 0 0 2px var(--paper-50), 0 2px 6px rgba(27,24,54,.4); }
+.pl-pin--active { background: var(--moon-500); box-shadow: 0 0 0 3px var(--night-900), 0 2px 8px rgba(27,24,54,.5); }
+
+/* ---------- Ecrane mai mari ---------- */
+@media (min-width: 640px) {
+  .pl-co__card, .pl-co__summary { padding: 24px 26px; }
+  .pl-co__grid { grid-template-columns: 1fr 1fr; }
+  .pl-ebx { height: min(760px, calc(100% - 48px)); margin: auto; border-radius: 16px; box-shadow: 0 30px 80px -20px rgba(27,24,54,.5); }
+  .pl-ebx__inner { padding: 22px 26px 24px; }
+}
+
+@media (min-width: 960px) {
+  .pl-co-wrap { padding-bottom: 72px; }
+  .pl-co { grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; }
+  .pl-co__side { position: sticky; top: 92px; }
+  .pl-co__bar { display: none; }
+  .pl-co-foot { padding-bottom: 32px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-co *, .pl-ebx * { transition: none !important; }
+}

@@ -1,6 +1,7 @@
 import type { LandingContent } from './content'
 import type { ResolvedSettings } from './payload-content'
 import { absoluteUrl, LANG, siteUrl } from './site'
+import { checkoutOnsite } from './site-texts'
 
 /**
  * Un singur graf JSON-LD pentru toată pagina. Nodurile sunt legate prin @id, așa
@@ -61,7 +62,15 @@ export function buildJsonLd(landing: LandingContent, settings: ResolvedSettings)
       image: { '@id': `${siteUrl}/#logo` },
       founder: { '@id': personId },
       sameAs: [settings.instagramUrl].filter(Boolean),
-      areaServed: { '@type': 'Country', name: 'România' },
+      // Cu checkout-ul nou: și Europa, Canada, SUA (prin Poșta Română, F2-10).
+      areaServed: checkoutOnsite()
+        ? [
+            { '@type': 'Country', name: 'România' },
+            { '@type': 'Place', name: 'Europa' },
+            { '@type': 'Country', name: 'Canada' },
+            { '@type': 'Country', name: 'Statele Unite ale Americii' },
+          ]
+        : { '@type': 'Country', name: 'România' },
       knowsLanguage: LANG,
     },
     {

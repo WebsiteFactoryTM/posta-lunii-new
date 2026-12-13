@@ -1,6 +1,7 @@
 import type { LandingContent } from './content'
 import type { ResolvedSettings } from './payload-content'
 import { absoluteUrl, siteUrl } from './site'
+import { checkoutOnsite, ONSITE_DELIVERY } from './site-texts'
 
 /**
  * Rezumatul paginii pentru asistenții AI.
@@ -57,7 +58,7 @@ ${strip(landing.envelope.outro)}
 
 ${plans}
 
-Livrare: prin poștă, lunar, în România.
+Livrare: ${checkoutOnsite() ? `${ONSITE_DELIVERY.summary}.` : 'prin poștă, lunar, în România.'}
 Monedă: ${settings.currency} (lei).
 Donație: ${settings.donationAmount} din fiecare plic → ${settings.shelterName}.
 
@@ -125,7 +126,7 @@ export function buildLlmsXml(landing: LandingContent, settings: ResolvedSettings
   </site>
   <offering type="subscription">
     <name>${e(settings.siteName)}</name>
-    <delivery>Prin poștă, lunar, în România</delivery>
+    <delivery>${e(checkoutOnsite() ? ONSITE_DELIVERY.summary : 'Prin poștă, lunar, în România')}</delivery>
     <currency>${e(settings.currency)}</currency>
 ${landing.pricing.plans
   .map(

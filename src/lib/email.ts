@@ -135,6 +135,23 @@ export type OrderEmailData = {
   createdAt: Date
   stripeSessionId: string
   livemode: boolean
+  /** Comenzile de pe site: metoda de livrare („Sameday, la easybox”). */
+  delivery?: string | null
+  /** Transportul încasat acum, în lei (0 = gratuit). */
+  shippingAmount?: number | null
+  discount?: { code: string; amount: number } | null
+  /** La abonament: cât se retrage în lunile următoare, dacă se știe sigur. */
+  monthlyAmount?: number
+}
+
+/** Rândurile de livrare, transport și reducere (doar pentru comenzile de pe site). */
+function deliveryRows(order: OrderEmailData): Array<[string, string | null | undefined]> {
+  if (!order.delivery) return []
+  const rows: Array<[string, string | null | undefined]> = [
+    ['Livrare', `${order.delivery} — ${order.shippingAmount ? formatMoney(order.shippingAmount, order.currency) : 'gratuită'}`],
+  ]
+  if (order.discount) rows.push(['Reducere', `${order.discount.code}: −${formatMoney(order.discount.amount, order.currency)}`])
+  return rows
 }
 
 /** Ce urmează, pe înțelesul clientului, după varianta cumpărată (conform Termenilor). */
@@ -151,7 +168,11 @@ function nextSteps(order: OrderEmailData): string[] {
       ]
     case 'anual-recurent':
       return [
-        `Abonamentul tău de 12 luni se plătește lunar: ${formatMoney(order.amount, order.currency)} acum, apoi aceeași sumă retrasă automat de pe card, la aceeași dată a fiecărei luni, 12 plăți în total.`,
+        order.monthlyAmount !== undefined && order.monthlyAmount !== order.amount
+          ? `Abonamentul tău de 12 luni se plătește lunar: ${formatMoney(order.amount, order.currency)} acum, apoi ${formatMoney(order.monthlyAmount, order.currency)} retrași automat de pe card, la aceeași dată a fiecărei luni, 12 plăți în total.`
+          : order.discount
+            ? `Abonamentul tău de 12 luni se plătește lunar: ${formatMoney(order.amount, order.currency)} acum, apoi plata lunară retrasă automat de pe card, la aceeași dată a fiecărei luni, 12 plăți în total.`
+            : `Abonamentul tău de 12 luni se plătește lunar: ${formatMoney(order.amount, order.currency)} acum, apoi aceeași sumă retrasă automat de pe card, la aceeași dată a fiecărei luni, 12 plăți în total.`,
         `Poți anula oricând, fără penalități, scriindu-ne la ${COMPANY.email}, înainte de data următoarei plăți.`,
         delivery,
       ]
@@ -168,6 +189,7 @@ export function orderCustomerEmail(order: OrderEmailData): Email {
     ['Comanda', order.reference],
     ['Varianta', order.variantName],
     ['Plătit acum', formatMoney(order.amount, order.currency)],
+    ...deliveryRows(order),
     ['Data', formatDateTime(order.createdAt)],
     ['Livrare la', order.shippingAddress],
   ]
@@ -221,6 +243,7 @@ export function orderAdminEmail(order: OrderEmailData, adminUrl: string): Email 
     ['Comanda', order.reference],
     ['Varianta', order.variantName],
     ['Încasat', formatMoney(order.amount, order.currency)],
+    ...deliveryRows(order),
     ['Data', formatDateTime(order.createdAt)],
     ['Nume', order.name],
     ['Email', order.email],
@@ -287,6 +310,7 @@ export function postaSecretaCustomerEmail(order: OrderEmailData): Email {
   const when = 'plicurile lunii următoare pleacă prin Poșta Română în ultima săptămână a lunii curente.'
   const rows: Array<[string, string | null | undefined]> = [
     ['Ce ai ales', product],
+    ...deliveryRows(order),
     ['Dosarul secret pleacă spre', order.shippingAddress],
     ['Când', when],
   ]
@@ -345,6 +369,7 @@ export function postaSecretaAdminEmail(order: OrderEmailData, adminUrl: string):
   const buyer = [order.name, order.email].filter(Boolean).join(', ')
   const rows: Array<[string, string | null | undefined]> = [
     ['Produs', `${product} (${formatLei(order.amount)})`],
+    ...deliveryRows(order),
     ['Adresa de livrare', order.shippingAddress],
     ['Telefon', order.phone],
     ['Cumpărător', buyer],
@@ -438,5 +463,106 @@ export function withdrawalAdminEmail(w: WithdrawalEmailData, adminUrl: string): 
     subject: `[Poșta Lunii] Retragere nouă din contract — ${w.reference}`,
     html,
     text: `A fost trimisă o declarație de retragere prin site.\n\n${textDetails(rows)}\n\nAdmin: ${adminUrl}`,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Notificări pentru administrator (D-19): anulări, plăți eșuate, schimbări de
+// adresă, rambursări, facturi neemise. Un singur șablon pentru toate.
+// ---------------------------------------------------------------------------
+
+export type AdminNotice = {
+  /** Titlul, scurt: „Abonament anulat”. Apare și în subiect. */
+  title: string
+  /** O frază despre ce s-a întâmplat. */
+  intro: string
+  rows: Array<[string, string | null | undefined]>
+  /** Calea din admin, ex. `/admin/collections/orders/12`. */
+  adminPath?: string
+}
+
+export function adminNoticeEmail(notice: AdminNotice): Email {
+  const adminUrl = notice.adminPath ? absoluteUrl(notice.adminPath) : null
+  const html = layout({
+    title: notice.title,
+    preheader: notice.intro,
+    body: [p(escapeHtml(notice.intro)), details(notice.rows), adminUrl ? button(adminUrl, 'Deschide în admin') : ''].join(''),
+  })
+  return {
+    subject: `[Poșta Lunii] ${notice.title}`,
+    html,
+    text: `${notice.intro}\n\n${textDetails(notice.rows)}${adminUrl ? `\n\nAdmin: ${adminUrl}` : ''}`,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Abonament încheiat după 12 plăți (D-23) — către client
+// ---------------------------------------------------------------------------
+
+export type SubscriptionEndedData = {
+  name?: string | null
+  reference: string
+  line: 'posta-lunii' | 'posta-secreta'
+  payments: number
+  lastEdition?: string | null
+}
+
+export function subscriptionCompletedEmail(data: SubscriptionEndedData): Email {
+  const secret = data.line === 'posta-secreta'
+  const product = secret ? 'Poșta Secretă' : 'Poșta Lunii'
+  const again = absoluteUrl(`/comanda?linie=${data.line}&varianta=anual-recurent`)
+  const hello = data.name ? `Dragă ${data.name.split(' ')[0]},` : 'Bună,'
+  const title = `Abonamentul tău ${product} s-a încheiat`
+  const intro = `Ai fost alături de noi ${data.payments} luni, iar abonamentul ${data.reference} s-a încheiat, așa cum era stabilit. Nu se mai retrage nimic de pe card.`
+  const last = data.lastEdition ? `Ultimul tău plic este cel din ${data.lastEdition}; dacă nu a ajuns încă, e pe drum.` : null
+  const invite = `Dacă ți-a fost drag să primești ${secret ? 'scrisorile' : 'plicurile'}, poți continua oricând, cu un nou abonament de 12 luni.`
+  const html = layout({
+    title,
+    preheader: intro,
+    brand: secret ? 'posta-secreta' : 'posta-lunii',
+    body: [p(escapeHtml(hello)), p(escapeHtml(intro)), last ? p(escapeHtml(last)) : '', p(escapeHtml(invite)), button(again, 'Vreau să continui'), p('Îți mulțumim că ai citit împreună cu noi.')].join(''),
+  })
+  return {
+    subject: `${title} — mulțumim!`,
+    html,
+    text: [hello, intro, last, invite, `Continuă aici: ${again}`, 'Îți mulțumim că ai citit împreună cu noi.'].filter(Boolean).join('\n\n') + TEXT_FOOTER,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Factura plății (F3-4) — către client, cu PDF-ul atașat
+// ---------------------------------------------------------------------------
+
+export type InvoiceEmailData = {
+  name?: string | null
+  reference: string
+  line: 'posta-lunii' | 'posta-secreta'
+  kind: 'initial' | 'renewal'
+  sequence?: number | null
+  amount: number
+  series: string
+  number: string
+}
+
+export function invoiceEmail(data: InvoiceEmailData): Email {
+  const secret = data.line === 'posta-secreta'
+  const product = secret ? 'Poșta Secretă' : 'Poșta Lunii'
+  const hello = data.name ? `Dragă ${data.name.split(' ')[0]},` : 'Bună,'
+  const invoice = `${data.series} ${data.number}`
+  const renewal = data.kind === 'renewal'
+  const title = renewal ? `Plata lunară ${product} a fost confirmată` : `Factura pentru comanda ${data.reference}`
+  const intro = renewal
+    ? `Am primit plata lunară${data.sequence ? ` nr. ${data.sequence} din 12` : ''} pentru abonamentul ${data.reference}: ${formatLei(data.amount)}. Plicul acestei luni e în pregătire.`
+    : `Îți mulțumim pentru comandă! Îți trimitem factura pentru plata de ${formatLei(data.amount)}.`
+  const html = layout({
+    title,
+    preheader: `Factura ${invoice} e atașată.`,
+    brand: secret ? 'posta-secreta' : 'posta-lunii',
+    body: [p(escapeHtml(hello)), p(escapeHtml(intro)), details([['Comanda', data.reference], ['Factura', invoice], ['Suma', formatLei(data.amount)]]), p('Factura e atașată acestui email, în format PDF.')].join(''),
+  })
+  return {
+    subject: renewal ? `${title} — factura ${invoice}` : `${title} (${invoice})`,
+    html,
+    text: [hello, intro, textDetails([['Comanda', data.reference], ['Factura', invoice], ['Suma', formatLei(data.amount)]]), 'Factura e atașată acestui email, în format PDF.'].join('\n\n') + TEXT_FOOTER,
   }
 }

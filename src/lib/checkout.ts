@@ -22,7 +22,9 @@ export type VariantKey = keyof typeof VARIANTS
 
 export type CheckoutVariant = { key: VariantKey; name: (typeof VARIANTS)[VariantKey]; value?: number }
 
-const isVariant = (value: string): value is VariantKey => value in VARIANTS
+const isVariant = (value: string): value is VariantKey => Object.prototype.hasOwnProperty.call(VARIANTS, value)
+
+export const isVariantKey = (value: unknown): value is VariantKey => typeof value === 'string' && isVariant(value)
 
 /** Primul număr dintr-un text de preț: „660 lei o singură dată” → 660. */
 function firstNumber(text?: string | null) {
@@ -52,8 +54,9 @@ export const PRODUCT_LINES = {
 
 export type ProductLine = keyof typeof PRODUCT_LINES
 
+// `in` ar accepta și „toString”, „constructor” (moștenite): doar cheile proprii.
 export const isProductLine = (value: unknown): value is ProductLine =>
-  typeof value === 'string' && value in PRODUCT_LINES
+  typeof value === 'string' && Object.prototype.hasOwnProperty.call(PRODUCT_LINES, value)
 
 /** Ce reținem despre vizitator la click pe butonul de comandă. */
 export type CheckoutRef = {

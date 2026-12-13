@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from 'crypto'
 import {
   decodeCheckoutRef,
   isProductLine,
+  isVariantKey,
   PRODUCT_LINES,
   VARIANTS,
   variantFromAmount,
@@ -39,6 +40,9 @@ export type CheckoutSession = {
   livemode: boolean
   customer?: string | null
   subscription?: string | null
+  /** Factura Stripe: la abonamente (și la plățile unice cu factură post-plată). */
+  invoice?: string | null
+  payment_intent?: string | null
   customer_details?: {
     email?: string | null
     name?: string | null
@@ -52,6 +56,7 @@ export type CheckoutSession = {
   line_items?: {
     data: Array<{
       price?: {
+        id?: string
         metadata?: Record<string, string> | null
         product?: string | { metadata?: Record<string, string> | null } | null
       } | null
@@ -71,6 +76,7 @@ export async function retrieveCheckoutSession(
   const response = await fetch(`https://api.stripe.com/v1/checkout/sessions/${sessionId}${query}`, {
     headers: { Authorization: `Bearer ${key}` },
     cache: 'no-store',
+    signal: AbortSignal.timeout(15_000),
   })
   if (!response.ok) {
     console.error(`[posta-lunii] Stripe: sesiunea ${sessionId} nu a putut fi citită (${response.status})`)
@@ -101,7 +107,9 @@ export function verifyStripeEvent(body: string, signature: string | null, secret
 /** Ce raportăm la Meta pentru o comandă: aceleași valori în browser și pe server. */
 export type PurchaseInfo = {
   eventId: string
-  /** Suma încasată acum (prima plată), în unitatea monedei (lei, nu bani). */
+  /** Suma încasată acum (prima plată), în lei. Asta vede clientul. */
+  paid: number
+  /** Valoarea raportată la Meta: suma încasată fără transport (D-22), ca istoricul să rămână comparabil. */
   value: number
   currency: string
   variant: VariantKey | null
@@ -113,7 +121,9 @@ export type PurchaseInfo = {
   ref: CheckoutRef | null
 }
 
-export const isPaid = (session: CheckoutSession) => session.status === 'complete' && session.payment_status === 'paid'
+/** Plătită sau fără nimic de plată acum (ex. prima lună gratuită cu un cod de 100%). */
+export const isPaid = (session: CheckoutSession) =>
+  session.status === 'complete' && (session.payment_status === 'paid' || session.payment_status === 'no_payment_required')
 
 export const createdWithin = (session: CheckoutSession, seconds: number) => Date.now() / 1000 - session.created < seconds
 
@@ -144,15 +154,39 @@ export async function resolveProductLine(session: CheckoutSession): Promise<Prod
   return line ?? decodeCheckoutRef(session.client_reference_id)?.line ?? 'posta-lunii'
 }
 
+/**
+ * Sesiunea e a Poștei Lunii? Contul Stripe e comun cu Handmade Threads (D-28),
+ * deci webhook-ul primește și sesiunile lor. E a noastră dacă:
+ * - vine de pe `/comanda` (`metadata.orderId` + `reference`; potrivirea cu
+ *   ciorna se verifică la înregistrare), sau
+ * - are referința butoanelor de pe site (`pl1_…` / `ps1_…`), sau
+ * - conține unul dintre prețurile planurilor noastre (Payment Links).
+ * `unknown`: fără prețuri configurate nu se poate decide (se acceptă, ca înainte).
+ */
+export async function sessionOwnership(session: CheckoutSession, planPriceIds: Set<string>): Promise<'ours' | 'foreign' | 'unknown'> {
+  if (session.mode === 'setup') return 'foreign'
+  if (session.metadata?.orderId && session.metadata?.reference) return 'ours'
+  if (decodeCheckoutRef(session.client_reference_id)) return 'ours'
+  if (!planPriceIds.size) return 'unknown'
+  const withItems = session.line_items ? session : await retrieveCheckoutSession(session.id, { withProducts: true })
+  // Stripe nu răspunde: eroare → 500 → Stripe reîncearcă; nu ghicim.
+  if (!withItems) throw new Error(`sesiunea ${session.id} nu a putut fi citită pentru verificarea prețurilor`)
+  return (withItems.line_items?.data ?? []).some((item) => item.price?.id && planPriceIds.has(item.price.id)) ? 'ours' : 'foreign'
+}
+
 export function purchaseInfo(session: CheckoutSession, line?: ProductLine): PurchaseInfo {
-  const value = (session.amount_total ?? 0) / 100
+  const paid = (session.amount_total ?? 0) / 100
+  // Sesiunile create de site au transportul în metadata (lipsă = 0, ca la Payment Links).
+  const shipping = Number(session.metadata?.transport ?? 0) || 0
+  const value = Math.max(Math.round((paid - shipping) * 100) / 100, 0)
   const ref = decodeCheckoutRef(session.client_reference_id)
-  const variant = ref?.variant ?? variantFromAmount(value)
+  const variant = (isVariantKey(session.metadata?.varianta) ? session.metadata.varianta : null) ?? ref?.variant ?? variantFromAmount(paid)
   const productLine = line ?? ref?.line ?? 'posta-lunii'
   const secretPlan = productLine === 'posta-secreta' ? postaSecretaPlanByVariant(variant) : null
   return {
     // Legat de comandă: aceeași sesiune Stripe → același event_id → Meta deduplică.
     eventId: session.id,
+    paid,
     value,
     currency: (session.currency ?? 'ron').toUpperCase(),
     variant,

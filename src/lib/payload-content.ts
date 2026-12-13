@@ -10,6 +10,7 @@ import {
   type NavigationContent,
   type SettingsContent,
 } from './content'
+import { launchFaq } from './site-texts'
 
 type Plain = Record<string, unknown>
 
@@ -78,6 +79,8 @@ export const getLanding = cache(async (): Promise<LandingContent> => {
       merged.faq = { ...merged.faq, enabled: faq.enabled }
     }
   }
+  // F2-10: livrarea Sameday și internațională, doar cu checkout-ul nou pornit.
+  merged.faq = { ...merged.faq, items: launchFaq(merged.faq.items) }
   return merged
 })
 

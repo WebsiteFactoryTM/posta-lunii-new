@@ -48,12 +48,13 @@ function bucharestToday(now: Date) {
 
 const daysInMonth = (year: number, month: number) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
 
-export function orderDeadline(now: Date = new Date()): OrderDeadline {
+const deadlineIn = (y: number, m: number) => Math.min(ORDER_DEADLINE_DAY ?? daysInMonth(y, m), daysInMonth(y, m))
+
+/** Luna termenului curent (anul și luna 0–11) și ziua lui, în ora României. */
+export function currentDeadline(now: Date = new Date()) {
   const today = bucharestToday(now)
   let year = today.year
   let month = today.month
-
-  const deadlineIn = (y: number, m: number) => Math.min(ORDER_DEADLINE_DAY ?? daysInMonth(y, m), daysInMonth(y, m))
 
   // A trecut ziua limită (posibil doar cu o zi fixă): termenul e cel de luna viitoare.
   if (today.day > deadlineIn(year, month)) {
@@ -64,7 +65,11 @@ export function orderDeadline(now: Date = new Date()): OrderDeadline {
     }
   }
 
-  const day = deadlineIn(year, month)
+  return { year, month, day: deadlineIn(year, month) }
+}
+
+export function orderDeadline(now: Date = new Date()): OrderDeadline {
+  const { month, day } = currentDeadline(now)
   const deadlineMonth = MONTHS[month]
   const editionMonth = MONTHS[(month + 1) % 12]
 
