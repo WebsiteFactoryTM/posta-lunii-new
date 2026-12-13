@@ -23,6 +23,7 @@ import type { Payload } from 'payload'
 import type { Order, Payment } from '@/payload-types'
 
 import { invoiceEmail } from './email'
+import { emailTestMode } from './email-test-mode'
 import { buildInvoiceBody, invoiceBodyTotal, invoiceIssueDate, invoicePlan } from './invoice-body'
 import { notifyAdmin, notifyCustomer, orderAdminPath } from './notify'
 import { issueSmartBillInvoice, SmartBillError, smartbillDryRun, smartbillEnabled, smartbillInvoicePdf, smartbillSettings } from './smartbill'
@@ -253,7 +254,13 @@ export async function sendInvoiceEmail(payload: Payload, payment: Payment, order
     number,
   })
   if (payment.invoice?.dryRun) {
-    payload.logger.info(`[posta-lunii] email factură (simulat, netrimis): ${email.subject}`)
+    // Pe previzualizare pleacă la căsuța de test, fără PDF, ca textul să poată fi verificat.
+    // Nu se marchează trimis: emiterea reală de mai târziu își trimite propriul email.
+    if (emailTestMode()) {
+      await notifyCustomer(payload, order.email, { ...email, subject: `${email.subject} (factură simulată, fără PDF)` }, `factura simulată ${series} ${number}`)
+    } else {
+      payload.logger.info(`[posta-lunii] email factură (simulat, netrimis): ${email.subject}`)
+    }
     return false
   }
   let pdf: Uint8Array
