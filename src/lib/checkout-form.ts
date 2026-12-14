@@ -4,7 +4,7 @@
  * care contează). Mesajele sunt în română, gata de afișat lângă câmp.
  */
 import { isProductLine, isVariantKey, type ProductLine, type VariantKey } from './checkout'
-import { HOME_COUNTRY, isCountry } from './countries'
+import { countryName, HOME_COUNTRY, isCountry } from './countries'
 import { isDeliveryMethod, isMethodAllowed, type DeliveryMethod } from './pricing'
 import { BUCHAREST_SECTORS, findCounty } from './ro-counties'
 
@@ -117,7 +117,19 @@ export function phoneProblem(phone: string, country: string): string | null {
 /** Țările în care adresa poștală cere statul / provincia. */
 export const REGION_COUNTRIES = new Set(['US', 'CA'])
 
+/** Câmpurile livrării: destinatarul și adresa sau easybox-ul (comanda nouă și schimbarea din cont). */
+export type DeliveryInput = Pick<CheckoutInput, 'country' | 'method' | 'name' | 'phone' | 'county' | 'city' | 'street' | 'details' | 'postalCode' | 'lockerId'>
+
 export function validateCheckout(input: CheckoutInput): CheckoutErrors {
+  const errors = validateDelivery(input)
+  if (!EMAIL_RE.test(input.email)) errors.email = 'Adresa de email pare greșită — pe ea primești confirmarea.'
+  if (input.coupon && !/^[A-Z0-9_-]{2,40}$/.test(input.coupon)) errors.coupon = 'Codul conține caractere nepermise.'
+  if (!input.terms) errors.terms = 'Bifează acordul cu Termenii și condițiile ca să poți merge la plată.'
+  return errors
+}
+
+/** Destinatarul și adresa (sau easybox-ul), pentru metoda și țara alese. */
+export function validateDelivery(input: DeliveryInput): CheckoutErrors {
   const errors: CheckoutErrors = {}
   const ro = input.country === HOME_COUNTRY
 
@@ -125,7 +137,6 @@ export function validateCheckout(input: CheckoutInput): CheckoutErrors {
   else if (!isMethodAllowed(input.method, input.country)) errors.method = 'Alege una dintre metodele de livrare de mai sus.'
 
   if (input.name.length < 3) errors.name = 'Scrie numele complet (prenume și nume).'
-  if (!EMAIL_RE.test(input.email)) errors.email = 'Adresa de email pare greșită — pe ea primești confirmarea.'
   const phone = phoneProblem(input.phone, input.country)
   if (phone) errors.phone = phone
 
@@ -148,10 +159,14 @@ export function validateCheckout(input: CheckoutInput): CheckoutErrors {
       errors.postalCode = 'Scrie codul poștal.'
     }
   }
-
-  if (input.coupon && !/^[A-Z0-9_-]{2,40}$/.test(input.coupon)) errors.coupon = 'Codul conține caractere nepermise.'
-  if (!input.terms) errors.terms = 'Bifează acordul cu Termenii și condițiile ca să poți merge la plată.'
   return errors
+}
+
+/** Adresa ca text (afișare, email, eticheta Poștei Române), din câmpuri sau din easybox. */
+export function deliveryText(input: DeliveryInput, locker: { name: string; address: string; postalCode: string | null; city: string | null; county: string | null } | null) {
+  if (locker) return [input.name, locker.name, locker.address, [locker.postalCode, locker.city].filter(Boolean).join(' '), locker.county].filter(Boolean).join('\n')
+  const county = input.country === HOME_COUNTRY ? findCounty(input.county)?.name : REGION_COUNTRIES.has(input.country) ? input.county : null
+  return [input.name, input.street, input.details, [input.postalCode, input.city].filter(Boolean).join(' '), county, countryName(input.country)].filter(Boolean).join('\n')
 }
 
 export const firstError = (errors: CheckoutErrors) => FIELD_ORDER.find((field) => errors[field])

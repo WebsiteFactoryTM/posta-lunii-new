@@ -5,12 +5,12 @@ import { startTransition, useActionState, useCallback, useEffect, useId, useRef,
 
 import { checkCoupon, startCheckout, type CheckoutState, type CouponState } from '@/app/(frontend)/comanda/actions'
 import type { ProductLine, VariantKey } from '@/lib/checkout'
-import { EMPTY_CHECKOUT, firstError, REGION_COUNTRIES, validateCheckout, type CheckoutErrors, type CheckoutField, type CheckoutInput } from '@/lib/checkout-form'
+import { EMPTY_CHECKOUT, firstError, validateCheckout, type CheckoutErrors, type CheckoutField, type CheckoutInput } from '@/lib/checkout-form'
 import { COUNTRY_OPTIONS, HOME_COUNTRY } from '@/lib/countries'
 import { readMetaIds } from '@/lib/meta-pixel'
 import { deliveryMethodsFor, priceOrder, shippingLabel, type DeliveryMethod, type Discount } from '@/lib/pricing'
-import { BUCHAREST_SECTORS, RO_COUNTIES } from '@/lib/ro-counties'
 import { hasMarketingConsent } from '../CookieConsent'
+import { AddressFields, type AddressValues } from './AddressFields'
 import { EasyboxPicker, type Easybox } from './EasyboxPicker'
 
 /**
@@ -122,7 +122,6 @@ export function CheckoutForm({ initialLine, initialVariant, firstEditionLabel, c
   const price = priceOrder({ line: values.line, variant: values.variant, method, discount: coupon.discount })
   const ro = values.country === HOME_COUNTRY
   const easybox = method === 'sameday-easybox'
-  const bucharest = ro && values.county === 'B'
 
   const input = (): CheckoutInput => ({ ...values, method, lockerId: values.locker?.lockerId ?? null })
 
@@ -135,6 +134,12 @@ export function CheckoutForm({ initialLine, initialVariant, firstEditionLabel, c
   /** Erorile câmpurilor ascunse acum (altă livrare, altă țară) nu mai blochează și nu se mai numără. */
   const clearErrors = (fields: CheckoutField[]) =>
     setErrors((current) => (fields.some((field) => current[field]) ? Object.fromEntries(Object.entries(current).filter(([field]) => !fields.includes(field as CheckoutField))) : current))
+
+  /** Câmpurile adresei; județul poate goli și localitatea (sectoarele Bucureștiului). */
+  const patchAddress = (patch: Partial<AddressValues>) => {
+    setValues((current) => ({ ...current, ...patch }))
+    clearErrors(Object.keys(patch) as CheckoutField[])
+  }
 
   const focusField = useCallback(
     (field: CheckoutField | undefined) => {
@@ -411,88 +416,7 @@ export function CheckoutForm({ initialLine, initialVariant, firstEditionLabel, c
               {errorText('phone')}
             </label>
 
-            {easybox ? null : (
-              <>
-                {ro ? (
-                  <label className="pl-field">
-                    Județ
-                    <select
-                      {...fieldProps('county')}
-                      name="county"
-                      autoComplete="address-level1"
-                      value={values.county}
-                      onChange={(e) => {
-                        const county = e.target.value
-                        setValues((current) => ({ ...current, county, city: county === 'B' || current.county === 'B' ? '' : current.city }))
-                        if (errors.county) setErrors((current) => ({ ...current, county: undefined }))
-                      }}
-                    >
-                      <option value="">Alege județul</option>
-                      {RO_COUNTIES.map((county) => (
-                        <option key={county.code} value={county.code}>
-                          {county.name}
-                        </option>
-                      ))}
-                    </select>
-                    {errorText('county')}
-                  </label>
-                ) : REGION_COUNTRIES.has(values.country) ? (
-                  <label className="pl-field">
-                    {values.country === 'US' ? 'Stat' : 'Provincie'}
-                    <input
-                      {...fieldProps('county')}
-                      name="county"
-                      autoComplete="address-level1"
-                      placeholder={values.country === 'US' ? 'ex. NY' : 'ex. ON'}
-                      value={values.county}
-                      onChange={(e) => set('county', e.target.value)}
-                    />
-                    {errorText('county')}
-                  </label>
-                ) : null}
-                <label className="pl-field">
-                  {bucharest ? 'Sector' : ro ? 'Localitate' : 'Oraș'}
-                  {bucharest ? (
-                    <select {...fieldProps('city')} name="city" value={values.city} onChange={(e) => set('city', e.target.value)}>
-                      <option value="">Alege sectorul</option>
-                      {BUCHAREST_SECTORS.map((sector) => (
-                        <option key={sector} value={sector}>
-                          {sector}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input {...fieldProps('city')} name="city" autoComplete="address-level2" value={values.city} onChange={(e) => set('city', e.target.value)} />
-                  )}
-                  {errorText('city')}
-                </label>
-                <label className="pl-field pl-co__full">
-                  Strada și numărul
-                  <input {...fieldProps('street')} name="street" autoComplete="address-line1" value={values.street} onChange={(e) => set('street', e.target.value)} />
-                  {errorText('street')}
-                </label>
-                <label className="pl-field">
-                  <span>
-                    Bloc, scară, etaj, apartament <span className="pl-co__optional">(dacă e cazul)</span>
-                  </span>
-                  <input {...fieldProps('details')} name="details" autoComplete="address-line2" value={values.details} onChange={(e) => set('details', e.target.value)} />
-                  {errorText('details')}
-                </label>
-                <label className="pl-field">
-                  Cod poștal
-                  <input
-                    {...fieldProps('postalCode')}
-                    name="postalCode"
-                    autoComplete="postal-code"
-                    inputMode={ro ? 'numeric' : 'text'}
-                    maxLength={ro ? 6 : 10}
-                    value={values.postalCode}
-                    onChange={(e) => set('postalCode', ro ? e.target.value.replace(/\D/g, '') : e.target.value)}
-                  />
-                  {errorText('postalCode')}
-                </label>
-              </>
-            )}
+            {easybox ? null : <AddressFields values={values} onChange={patchAddress} fieldProps={fieldProps} errorText={errorText} />}
           </div>
         </section>
 

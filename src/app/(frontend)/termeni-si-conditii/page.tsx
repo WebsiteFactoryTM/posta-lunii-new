@@ -189,12 +189,27 @@ export default function TermsPage() {
             Prin alegerea acestei variante ești de acord cu plățile automate lunare. Abonamentul cuprinde 12 plăți și 12
             ediții și se încheie automat după a douăsprezecea plată.
           </li>
-          <li>
-            <b>Poți anula oricând</b>, fără penalități, scriindu-ne la <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>{' '}
-            (sau din linkul de gestionare a abonamentului din emailurile Stripe, dacă este disponibil). Anularea oprește
-            plățile viitoare; edițiile deja plătite îți sunt livrate. Pentru a opri o plată, anularea trebuie să ne
-            ajungă înainte de data acelei plăți.
-          </li>
+          {onsite ? (
+            <li>
+              <b>Poți anula oricând</b>, fără penalități, din <Link href="/cont">contul tău de pe site</Link> (te conectezi cu
+              un cod primit pe email) sau scriindu-ne la <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>. Anularea
+              oprește plățile viitoare; edițiile deja plătite îți sunt livrate. Pentru a opri o plată, anularea trebuie făcută
+              înainte de data acelei plăți. Până la sfârșitul perioadei plătite poți relua abonamentul din cont.
+            </li>
+          ) : (
+            <li>
+              <b>Poți anula oricând</b>, fără penalități, scriindu-ne la <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>{' '}
+              (sau din linkul de gestionare a abonamentului din emailurile Stripe, dacă este disponibil). Anularea oprește
+              plățile viitoare; edițiile deja plătite îți sunt livrate. Pentru a opri o plată, anularea trebuie să ne
+              ajungă înainte de data acelei plăți.
+            </li>
+          )}
+          {onsite ? (
+            <li>
+              Înainte de ultima lună îți scriem pe email. Dacă vrei, poți continua încă 12 luni, la același preț lunar și cu
+              același card, confirmând din cont. Fără confirmarea ta, abonamentul nu se prelungește.
+            </li>
+          ) : null}
           <li>
             Dacă o plată lunară nu reușește (de exemplu, card expirat), Stripe poate reîncerca plata în zilele următoare.
             Cât timp plata nu e făcută, ediția lunii respective nu se expediază; dacă plata nu reușește nici după

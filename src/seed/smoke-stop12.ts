@@ -59,7 +59,7 @@ try {
   check('aceeași plată din nou: nimic dublat, deja oprit', again.payment === 'exists' && again.stop === 'already stopping', again)
 
   const updated = await handleSubscriptionUpdated(subscription)
-  check('„se oprește” după 12 plăți: fără notificare de anulare', updated.status === 'canceling' && updated.reason === 'completed 12 payments', updated)
+  check('„se oprește” după 12 plăți: fără notificare de anulare', updated.status === 'canceling' && updated.reason === 'completed all payments', updated)
 
   const deleted = await handleSubscriptionDeleted({ ...subscription, status: 'canceled' } as Stripe.Subscription)
   check('încheiat: stare „completed”, emailul către client încercat', deleted.status === 'completed' && deleted.customerEmailed === false, deleted)

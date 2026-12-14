@@ -9,6 +9,7 @@ import { editionLabel, editionOf } from './editions'
 import { subscriptionCompletedEmail } from './email'
 import { notifyAdmin, notifyCustomer, orderAdminPath } from './notify'
 import { countPayments, ensureShipments, findPaymentByKey, orderFirstEdition, recordPayment } from './records'
+import { reminderDueForPayment, sendRenewalReminder } from './renewal'
 import { hasStripeKey, stripeApi } from './stripe-api'
 
 /**
@@ -59,7 +60,7 @@ export function invoicePaymentIntentId(invoice: Stripe.Invoice): string | null {
 }
 
 /** Sfârșitul perioadei plătite: pe abonament (API vechi) sau pe articolele lui (API nou). */
-function periodEnd(subscription: Stripe.Subscription): Date | null {
+export function periodEnd(subscription: Stripe.Subscription): Date | null {
   const legacy = (subscription as LegacySubscription).current_period_end
   const fromItems = subscription.items?.data?.map((item) => item.current_period_end).filter(Boolean) as number[] | undefined
   const end = legacy ?? (fromItems?.length ? Math.max(...fromItems) : null)
@@ -144,24 +145,26 @@ export async function handleInvoicePaid(invoice: Stripe.Invoice): Promise<EventR
   if (order.subscriptionStatus === 'past_due') {
     await payload.update({ collection: 'orders', id: order.id, data: { subscriptionStatus: 'active' }, overrideAccess: true, depth: 0 })
   }
+  const current: Order = { ...order, subscriptionStatus: order.subscriptionStatus === 'past_due' ? 'active' : order.subscriptionStatus }
 
   const made = Math.max(await paymentsMade(payload, order.id, subscriptionId), sequence)
   if (sequence > envelopes) {
     await notifyAdmin(payload, {
-      title: 'Plată peste cele 12 luni',
+      title: `Plată peste cele ${envelopes} luni`,
       intro: `Abonamentul ${order.reference} a încasat plata nr. ${sequence}, deși are ${envelopes} plicuri. Verifică abonamentul în Stripe și rambursează plata dacă e cazul.`,
       rows: [...customerRows(order), ['Suma', lei(invoice.amount_paid / 100)]],
       adminPath: orderAdminPath(order.id),
     })
   }
+  // Oprirea după ultimul plic: 12 plăți, sau mai multe dacă clientul a prelungit din cont (F4-6).
   let stop: string | undefined
-  if (made >= SUBSCRIPTION_PAYMENTS) {
+  if (made >= envelopes) {
     try {
       stop = await stopAfterLastPayment(payload, order, subscriptionId, made, invoice.id!)
     } catch (error) {
       // Oprirea ratată ar însemna o plată în plus luna viitoare: adminul trebuie să afle acum.
       await notifyAdmin(payload, {
-        title: 'Abonamentul nu s-a putut opri după 12 plăți',
+        title: `Abonamentul nu s-a putut opri după ${envelopes} plăți`,
         intro: `Oprirea abonamentului ${order.reference} în Stripe a eșuat; Stripe reîncearcă evenimentul. Dacă problema continuă, oprește abonamentul din Stripe.`,
         rows: [...customerRows(order), ['Eroarea', error instanceof Error ? error.message : String(error)]],
         adminPath: orderAdminPath(order.id),
@@ -170,7 +173,18 @@ export async function handleInvoicePaid(invoice: Stripe.Invoice): Promise<EventR
     }
   }
 
-  return { payment: created ? 'created' : 'exists', paymentId: payment.id, sequence, payments: made, edition: editionOf(orderFirstEdition(order), sequence), ...(stop ? { stop } : {}) }
+  // Cu o lună înainte de final: emailul „Urmează ultimul tău plic”, o singură dată (D-23).
+  const reminder = reminderDueForPayment(current, sequence) ? await sendRenewalReminder(payload, current) : undefined
+
+  return {
+    payment: created ? 'created' : 'exists',
+    paymentId: payment.id,
+    sequence,
+    payments: made,
+    edition: editionOf(orderFirstEdition(order), sequence),
+    ...(stop ? { stop } : {}),
+    ...(reminder !== undefined ? { reminder } : {}),
+  }
 }
 
 /** Facturile plătite ale abonamentului care contează ca plăți (prima, inclusiv 0 lei, și cele lunare), în ordine. */
@@ -201,7 +215,7 @@ async function invoicePosition(payload: Payload, subscriptionId: string, invoice
  * oricare e mai mare. Abonamentele vechi au în baza de date doar prima plată
  * până la import (F1-6), deci aici contează numărul din Stripe.
  */
-async function paymentsMade(payload: Payload, orderId: number, subscriptionId: string): Promise<number> {
+export async function paymentsMade(payload: Payload, orderId: number, subscriptionId: string): Promise<number> {
   const local = await countPayments(payload, orderId)
   if (!hasStripeKey()) return local
   try {
@@ -299,8 +313,10 @@ async function currentSubscription(payload: Payload, event: Stripe.Subscription)
 }
 
 /** O dată de oprire pusă la ~12 luni de la început: încheierea planificată, nu o anulare. */
+// Doar o dată pusă manual (`cancel_at` fără `cancel_at_period_end`): o anulare obișnuită din luna 13+
+// a unui abonament prelungit are și ea `cancel_at` departe de început, dar e o anulare.
 const plannedEnd = (subscription: Stripe.Subscription) =>
-  Boolean(subscription.cancel_at && subscription.start_date && subscription.cancel_at - subscription.start_date >= 330 * 86_400)
+  Boolean(!subscription.cancel_at_period_end && subscription.cancel_at && subscription.start_date && subscription.cancel_at - subscription.start_date >= 330 * 86_400)
 
 export async function handleSubscriptionUpdated(event: Stripe.Subscription): Promise<EventResult> {
   const payload = await getPayload({ config })
@@ -321,7 +337,7 @@ export async function handleSubscriptionUpdated(event: Stripe.Subscription): Pro
 
   if (next === 'canceling') {
     // Oprirea după a 12-a plată (pusă de webhook) nu e o anulare: nu deranjăm administratorul.
-    if ((await paymentsMade(payload, order.id, subscription.id)) >= SUBSCRIPTION_PAYMENTS) return { order: order.reference, status: next, changed: true, reason: 'completed 12 payments' }
+    if ((await paymentsMade(payload, order.id, subscription.id)) >= (order.envelopesTotal || SUBSCRIPTION_PAYMENTS)) return { order: order.reference, status: next, changed: true, reason: 'completed all payments' }
     if (plannedEnd(subscription)) return { order: order.reference, status: next, changed: true, reason: 'planned end date (cancel_at)' }
     await notifyAdmin(payload, {
       title: 'Abonament anulat',
@@ -349,7 +365,8 @@ export async function handleSubscriptionDeleted(subscription: Stripe.Subscriptio
   if (!order) return { ignored: 'unknown subscription' }
 
   const payments = await paymentsMade(payload, order.id, subscription.id)
-  const completed = payments >= SUBSCRIPTION_PAYMENTS
+  // Încheiat = toate plățile comenzii (12, sau mai multe după o prelungire din cont).
+  const completed = payments >= (order.envelopesTotal || SUBSCRIPTION_PAYMENTS)
   const status: SubscriptionStatus = completed ? 'completed' : 'canceled'
 
   // Trecerea în starea finală, atomic: la livrări repetate sau simultane emailurile pleacă o dată.
@@ -370,7 +387,7 @@ export async function handleSubscriptionDeleted(subscription: Stripe.Subscriptio
       )
     : false
   await notifyAdmin(payload, {
-    title: completed ? 'Abonament încheiat (12 luni)' : 'Abonament oprit',
+    title: completed ? `Abonament încheiat (${payments} luni)` : 'Abonament oprit',
     intro: completed
       ? `Abonamentul ${order.reference} s-a încheiat după ${payments} plăți.`
       : `Abonamentul ${order.reference} s-a oprit după ${payments} ${payments === 1 ? 'plată' : 'plăți'}.`,

@@ -6,8 +6,7 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 
 import { isProductLine, type ProductLine, type VariantKey } from '@/lib/checkout'
-import { parseCheckoutForm, REGION_COUNTRIES, validateCheckout, isVariantKey, type CheckoutErrors, type CheckoutInput } from '@/lib/checkout-form'
-import { countryName } from '@/lib/countries'
+import { deliveryText, parseCheckoutForm, REGION_COUNTRIES, validateCheckout, isVariantKey, type CheckoutErrors } from '@/lib/checkout-form'
 import { firstEditionFor } from '@/lib/editions'
 import { lockerById, type LockerResult } from '@/lib/lockers'
 import { notifyAdmin } from '@/lib/notify'
@@ -54,14 +53,6 @@ export type CheckoutState =
   | { status: 'error'; message: string }
 
 const FB_RE = /^fb\.\d+\.\d+\.[A-Za-z0-9_-]+$/
-
-function deliveryText(input: CheckoutInput, locker: LockerResult | null) {
-  if (locker) return [input.name, locker.name, locker.address, [locker.postalCode, locker.city].filter(Boolean).join(' '), locker.county].filter(Boolean).join('\n')
-  const county = input.country === 'RO' ? findCounty(input.county)?.name : REGION_COUNTRIES.has(input.country) ? input.county : null
-  return [input.name, input.street, input.details, [input.postalCode, input.city].filter(Boolean).join(' '), county, countryName(input.country)]
-    .filter(Boolean)
-    .join('\n')
-}
 
 export async function startCheckout(prev: CheckoutState, form: FormData): Promise<CheckoutState> {
   try {

@@ -2,6 +2,9 @@ import type { CollectionConfig } from 'payload'
 
 import { staffOnly } from '@/lib/access'
 
+/** Câmpuri doar pentru server: nu se citesc și nu se scriu din admin sau din API. */
+const SERVER_ONLY = { read: () => false, create: () => false, update: () => false }
+
 /**
  * Clienții: o persoană = un email. Se creează din webhook-ul Stripe (la prima
  * plată), din pagina de comandă și din importul clienților existenți. Emailul
@@ -77,6 +80,38 @@ export const Customers: CollectionConfig = {
         },
         // Pentru linkul de dezabonare dintr-un click. Se generează la creare (vezi `customers.ts`).
         { name: 'unsubscribeToken', type: 'text', unique: true, index: true, admin: { hidden: true } },
+      ],
+    },
+    {
+      // Contul de pe site (F4): conectare cu un cod de unică folosință trimis pe email.
+      // Câmpurile tehnice nu se văd și nu se scriu din admin sau din API: doar serverul
+      // le folosește (`lib/account-session.ts`), cu `overrideAccess`.
+      name: 'login',
+      type: 'group',
+      label: 'Contul de pe site',
+      fields: [
+        {
+          type: 'row',
+          fields: [
+            { name: 'lastLoginAt', type: 'date', label: 'Ultima conectare', admin: { readOnly: true, width: '50%', date: { pickerAppearance: 'dayAndTime' } } },
+            {
+              name: 'inviteSentAt',
+              type: 'date',
+              label: 'Emailul „Contul tău” trimis la',
+              admin: { readOnly: true, width: '50%', date: { pickerAppearance: 'dayAndTime' } },
+            },
+          ],
+        },
+        // Codul se păstrează doar ca amprentă (HMAC), niciodată în clar.
+        { name: 'codeHash', type: 'text', access: SERVER_ONLY, admin: { hidden: true } },
+        { name: 'codeExpiresAt', type: 'date', access: SERVER_ONLY, admin: { hidden: true } },
+        { name: 'codeAttempts', type: 'number', defaultValue: 0, access: SERVER_ONLY, admin: { hidden: true } },
+        { name: 'codeSentAt', type: 'date', access: SERVER_ONLY, admin: { hidden: true } },
+        // Limita de coduri pe oră: începutul ferestrei și câte coduri au plecat în ea.
+        { name: 'sendWindowStart', type: 'date', access: SERVER_ONLY, admin: { hidden: true } },
+        { name: 'sendCount', type: 'number', defaultValue: 0, access: SERVER_ONLY, admin: { hidden: true } },
+        // Crește la „Ieși din cont”: toate sesiunile deschise până atunci devin invalide.
+        { name: 'sessionVersion', type: 'number', defaultValue: 0, access: SERVER_ONLY, admin: { hidden: true } },
       ],
     },
     { name: 'notes', type: 'textarea', label: 'Note interne' },

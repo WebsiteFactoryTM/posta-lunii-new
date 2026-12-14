@@ -316,7 +316,7 @@
 
 /* ---------- Footer ---------- */
 .pl-footer { background: var(--paper-100); padding: 56px 0 40px; box-shadow: 0 -1px 0 var(--line); position: relative; z-index: 1; }
-.pl-footer__grid { display: flex; justify-content: center; align-items: center; gap: 32px; }
+.pl-footer__grid { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px 32px; }
 .pl-footer__logo { width: 170px; }
 .pl-footer__love { font-family: var(--hand); font-size: 30px; color: var(--night-700); text-align: center; }
 .pl-footer__ig { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 500; padding: 10px 18px; border-radius: 999px; box-shadow: 0 0 0 1px var(--line) inset; transition: box-shadow .3s, background-color .3s; }

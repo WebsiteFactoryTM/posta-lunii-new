@@ -8,6 +8,7 @@ import { COMPANY, WITHDRAWAL_HREF } from './legal'
 import { orderDeadline } from './order-deadline'
 import { postaSecretaPlanByVariant } from './posta-secreta-plans'
 import { absoluteUrl } from './site'
+import { checkoutOnsite } from './site-texts'
 
 /** Adresa de expeditor. Domeniul trebuie verificat în Resend (Domains). */
 export const EMAIL_FROM_ADDRESS = process.env.EMAIL_FROM || 'contact@postalunii.ro'
@@ -173,7 +174,9 @@ function nextSteps(order: OrderEmailData): string[] {
           : order.discount
             ? `Abonamentul tău de 12 luni se plătește lunar: ${formatMoney(order.amount, order.currency)} acum, apoi plata lunară retrasă automat de pe card, la aceeași dată a fiecărei luni, 12 plăți în total.`
             : `Abonamentul tău de 12 luni se plătește lunar: ${formatMoney(order.amount, order.currency)} acum, apoi aceeași sumă retrasă automat de pe card, la aceeași dată a fiecărei luni, 12 plăți în total.`,
-        `Poți anula oricând, fără penalități, scriindu-ne la ${COMPANY.email}, înainte de data următoarei plăți.`,
+        checkoutOnsite()
+          ? `Poți anula oricând, fără penalități, din contul tău de pe site sau scriindu-ne la ${COMPANY.email}, înainte de data următoarei plăți.`
+          : `Poți anula oricând, fără penalități, scriindu-ne la ${COMPANY.email}, înainte de data următoarei plăți.`,
         delivery,
       ]
     default:
@@ -181,7 +184,13 @@ function nextSteps(order: OrderEmailData): string[] {
   }
 }
 
+/** Contul de pe site (F4), cu emailul completat; doar cu checkout-ul de pe site pornit. */
+const accountLinkFor = (email: string | null | undefined) =>
+  checkoutOnsite() ? absoluteUrl(`/cont${email ? `?${new URLSearchParams({ email })}` : ''}`) : null
+const ACCOUNT_PITCH = 'Vezi ce plic urmează, urmărește coletul, schimbă adresa și descarcă facturile din contul tău de pe site. Intri fără parolă, cu un cod primit pe email.'
+
 export function orderCustomerEmail(order: OrderEmailData): Email {
+  const account = accountLinkFor(order.email)
   const firstName = order.name?.trim().split(/\s+/)[0]
   const greeting = firstName ? `Bună, ${escapeHtml(firstName)},` : 'Bună,'
   const steps = nextSteps(order)
@@ -213,6 +222,7 @@ export function orderCustomerEmail(order: OrderEmailData): Email {
         `Te poți retrage din contract în 14 zile de la primirea primului plic, fără să ne spui motivul. Cel mai simplu, din formularul de pe site:`,
       ),
       button(absoluteUrl(WITHDRAWAL_HREF), 'Formularul de retragere'),
+      ...(account ? [h2('Contul tău'), p(escapeHtml(ACCOUNT_PITCH)), button(account, 'Intră în cont')] : []),
       p(`Chitanța plății îți vine separat, de la Stripe. Pentru orice întrebare, răspunde la acest email.`),
       p(`Cu drag,<br>Adina, de la Poșta Lunii`),
     ].join(''),
@@ -232,6 +242,7 @@ export function orderCustomerEmail(order: OrderEmailData): Email {
     '',
     `Dreptul de retragere: 14 zile de la primirea primului plic. Formular: ${absoluteUrl(WITHDRAWAL_HREF)}`,
     '',
+    ...(account ? [`Contul tău: ${ACCOUNT_PITCH} ${account}`, ''] : []),
     'Cu drag,\nAdina, de la Poșta Lunii',
   ].join('\n')
 
@@ -303,10 +314,12 @@ const secretProductName = (order: OrderEmailData) => postaSecretaPlanByVariant(o
 export function postaSecretaCustomerEmail(order: OrderEmailData): Email {
   const firstName = order.name?.trim().split(/\s+/)[0]
   const product = secretProductName(order)
-  const portal = CUSTOMER_PORTAL_URL
-    ? `<a href="${escapeHtml(CUSTOMER_PORTAL_URL)}" style="color:#566848">${escapeHtml(CUSTOMER_PORTAL_URL)}</a>`
+  // Cu checkout-ul de pe site, schimbările se fac din cont (F4); altfel, din portalul Stripe sau pe email.
+  const manageUrl = accountLinkFor(order.email) ?? CUSTOMER_PORTAL_URL
+  const portal = manageUrl
+    ? `<a href="${escapeHtml(manageUrl)}" style="color:#566848">${escapeHtml(manageUrl)}</a>`
     : `<a href="mailto:${COMPANY.email}" style="color:#566848">${COMPANY.email}</a>`
-  const portalText = CUSTOMER_PORTAL_URL || COMPANY.email
+  const portalText = manageUrl || COMPANY.email
   const when = 'plicurile lunii următoare pleacă prin Poșta Română în ultima săptămână a lunii curente.'
   const rows: Array<[string, string | null | undefined]> = [
     ['Ce ai ales', product],
@@ -564,5 +577,168 @@ export function invoiceEmail(data: InvoiceEmailData): Email {
     subject: renewal ? `${title} — factura ${invoice}` : `${title} (${invoice})`,
     html,
     text: [hello, intro, textDetails([['Comanda', data.reference], ['Factura', invoice], ['Suma', formatLei(data.amount)]]), 'Factura e atașată acestui email, în format PDF.'].join('\n\n') + TEXT_FOOTER,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Contul clientului (F4) — către client
+// ---------------------------------------------------------------------------
+
+const hello = (name?: string | null) => {
+  const first = name?.trim().split(/\s+/)[0]
+  return first ? `Bună, ${first},` : 'Bună,'
+}
+const productName = (line: 'posta-lunii' | 'posta-secreta') => (line === 'posta-secreta' ? 'Poșta Secretă' : 'Poșta Lunii')
+const brandOf = (line: 'posta-lunii' | 'posta-secreta') => (line === 'posta-secreta' ? 'posta-secreta' : 'posta-lunii') as keyof typeof BRANDS
+const muted = (html: string) => `<p style="margin:0 0 16px;font:14px/1.6 ${SANS};color:${C.muted}">${html}</p>`
+const ACCOUNT_URL = () => absoluteUrl('/cont')
+
+/** Codul de conectare (F4-1). Codul stă și în subiect: se vede direct în notificarea de pe telefon. */
+export function loginCodeEmail(data: { code: string; link: string; minutes: number; name?: string | null }): Email {
+  const codeBox = `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 20px"><tr><td style="padding:14px 22px;border-radius:12px;background:${C.paper};border:1px solid ${C.line};font:600 30px/1 ${SANS};letter-spacing:8px;color:${C.night}">${escapeHtml(data.code)}</td></tr></table>`
+  const html = layout({
+    title: 'Codul tău de conectare',
+    preheader: `Codul este ${data.code}. E valabil ${data.minutes} minute.`,
+    body: [
+      p(escapeHtml(hello(data.name))),
+      p('Folosește acest cod ca să intri în contul tău Poșta Lunii:'),
+      codeBox,
+      p(`Codul e valabil ${data.minutes} minute și se poate folosi o singură dată. Sau intră direct de aici:`),
+      button(data.link, 'Intră în cont'),
+      muted('Dacă nu ai cerut tu acest cod, poți ignora emailul: fără cod, nimeni nu poate intra în contul tău.'),
+    ].join(''),
+  })
+  return {
+    subject: `${data.code} este codul tău de conectare — Poșta Lunii`,
+    html,
+    text: [hello(data.name), `Codul tău de conectare: ${data.code}`, `E valabil ${data.minutes} minute și se poate folosi o singură dată.`, `Sau intră direct: ${data.link}`, 'Dacă nu ai cerut tu acest cod, poți ignora emailul.'].join('\n\n') + TEXT_FOOTER,
+  }
+}
+
+export type AccountSubscriptionData = {
+  name?: string | null
+  reference: string
+  line: 'posta-lunii' | 'posta-secreta'
+}
+
+/** Anularea din cont (F4-4): ce urmează, limpede. */
+export function subscriptionCanceledEmail(data: AccountSubscriptionData & { endsOn: string | null; lastEdition: string | null }): Email {
+  const product = productName(data.line)
+  const title = `Abonamentul tău ${product} a fost anulat`
+  const intro = data.endsOn
+    ? `Am înregistrat anularea abonamentului ${data.reference}. Nu se mai retrage nimic de pe card după ${data.endsOn}.`
+    : `Am înregistrat anularea abonamentului ${data.reference}. Nu se mai retrage nimic de pe card.`
+  const last = data.lastEdition ? `Plicurile deja plătite îți vin în continuare; ultimul este cel din ${data.lastEdition}.` : 'Plicurile deja plătite îți vin în continuare.'
+  const back = data.endsOn ? `Te-ai răzgândit? Până pe ${data.endsOn} poți relua abonamentul din cont, dintr-un click.` : 'Te-ai răzgândit? Ne poți scrie oricând.'
+  const html = layout({
+    title,
+    preheader: intro,
+    brand: brandOf(data.line),
+    body: [p(escapeHtml(hello(data.name))), p(escapeHtml(intro)), p(escapeHtml(last)), p(escapeHtml(back)), button(ACCOUNT_URL(), 'Contul meu'), p('Îți mulțumim că ai fost alături de noi.')].join(''),
+  })
+  return { subject: title, html, text: [hello(data.name), intro, last, back, `Contul tău: ${ACCOUNT_URL()}`].join('\n\n') + TEXT_FOOTER }
+}
+
+/** „Reia abonamentul” (anularea retrasă din cont). */
+export function subscriptionResumedEmail(data: AccountSubscriptionData & { nextPayment: string | null }): Email {
+  const product = productName(data.line)
+  const title = `Abonamentul tău ${product} continuă`
+  const intro = `Anularea abonamentului ${data.reference} a fost retrasă: plicurile vin mai departe, ca până acum.${data.nextPayment ? ` Următoarea plată lunară: ${data.nextPayment}.` : ''}`
+  const html = layout({ title, preheader: intro, brand: brandOf(data.line), body: [p(escapeHtml(hello(data.name))), p(escapeHtml(intro)), button(ACCOUNT_URL(), 'Contul meu'), p('Ne bucurăm că rămâi!')].join('') })
+  return { subject: title, html, text: [hello(data.name), intro, `Contul tău: ${ACCOUNT_URL()}`].join('\n\n') + TEXT_FOOTER }
+}
+
+/** „Vreau să continui” (F4-6): încă 12 luni pe același card. */
+export function subscriptionExtendedEmail(data: AccountSubscriptionData & { months: number; monthly: number | null; fromEdition: string; toEdition: string }): Email {
+  const product = productName(data.line)
+  const title = `Mai stăm împreună ${data.months} luni`
+  const intro = `Abonamentul ${data.reference} continuă cu încă ${data.months} plicuri, din ${data.fromEdition} până în ${data.toEdition}.`
+  const pay = data.monthly
+    ? `Plata rămâne lunară, ${formatLei(data.monthly)}, de pe același card, la aceeași dată a lunii. Poți anula oricând din cont.`
+    : 'Plata rămâne lunară, de pe același card, la aceeași dată a lunii. Poți anula oricând din cont.'
+  const html = layout({
+    title,
+    preheader: intro,
+    brand: brandOf(data.line),
+    body: [p(escapeHtml(hello(data.name))), p(`Ce bucurie că rămâi cu ${escapeHtml(product)}! ${escapeHtml(intro)}`), p(escapeHtml(pay)), button(ACCOUNT_URL(), 'Contul meu'), p('Cu drag,<br>Adina')].join(''),
+  })
+  return { subject: `${title} — ${product}`, html, text: [hello(data.name), `Ce bucurie că rămâi cu ${product}! ${intro}`, pay, `Contul tău: ${ACCOUNT_URL()}`, 'Cu drag,\nAdina'].join('\n\n') + TEXT_FOOTER }
+}
+
+/**
+ * Reamintirea dinaintea ultimei luni (D-23, F4-6): caldă, cu un singur buton.
+ * La abonament, butonul duce în cont (prelungire dintr-un click); la integral,
+ * la o comandă nouă.
+ */
+export function renewalReminderEmail(data: AccountSubscriptionData & { email: string; variant: 'anual-recurent' | 'anual-integral'; lastEdition: string; monthly?: number | null }): Email {
+  const product = productName(data.line)
+  const subscription = data.variant === 'anual-recurent'
+  const url = subscription
+    ? absoluteUrl(`/cont/comanda/${encodeURIComponent(data.reference)}/continua?${new URLSearchParams({ email: data.email })}`)
+    : absoluteUrl(`/comanda?linie=${data.line}&varianta=anual-integral`)
+  const title = 'Urmează ultimul tău plic'
+  const intro = `Au trecut aproape 12 luni de când ți-am trimis primul plic ${product}. Ultimul din acest abonament este cel din ${data.lastEdition}, iar după el abonamentul se încheie singur${subscription ? ', fără alte plăți' : ''}.`
+  const thanks = 'Îți mulțumim din suflet că ai citit, ai scris și ai visat împreună cu noi în tot acest timp.'
+  const invite = subscription
+    ? `Dacă vrei să continuăm, apasă butonul de mai jos: abonamentul merge mai departe cu încă 12 plicuri, pe același card${data.monthly ? `, cu ${formatLei(data.monthly)} pe lună` : ''}, fără să completezi nimic din nou. Poți anula oricând din cont.`
+    : 'Dacă vrei să continuăm, poți comanda încă 12 luni de aici:'
+  const html = layout({
+    title,
+    preheader: `Ultimul plic al abonamentului tău este cel din ${data.lastEdition}.`,
+    brand: brandOf(data.line),
+    body: [p(escapeHtml(hello(data.name))), p(escapeHtml(intro)), p(escapeHtml(thanks)), p(escapeHtml(invite)), button(url, 'Vreau să continui'), muted('Dacă nu faci nimic, abonamentul se încheie după ultimul plic, așa cum am stabilit.'), p('Cu drag,<br>Adina')].join(''),
+  })
+  return {
+    subject: `Urmează ultimul tău plic ${product}`,
+    html,
+    text: [hello(data.name), intro, thanks, invite, `Vreau să continui: ${url}`, 'Dacă nu faci nimic, abonamentul se încheie după ultimul plic.', 'Cu drag,\nAdina'].join('\n\n') + TEXT_FOOTER,
+  }
+}
+
+/** Adresa schimbată din cont (F4-3): confirmare, și alarmă dacă nu a fost clientul. */
+export function deliveryChangedEmail(data: AccountSubscriptionData & { delivery: string; address: string; awbNote: string | null }): Email {
+  const title = 'Adresa de livrare a fost schimbată'
+  const intro = `Plicurile comenzii ${data.reference} pleacă de acum aici:`
+  const rows: Array<[string, string | null]> = [
+    ['Livrare', data.delivery],
+    ['Adresa', data.address],
+  ]
+  const html = layout({
+    title,
+    preheader: `${data.delivery}: ${data.address.split('\n')[0]}`,
+    brand: brandOf(data.line),
+    body: [
+      p(escapeHtml(hello(data.name))),
+      p(escapeHtml(intro)),
+      details(rows),
+      data.awbNote ? p(escapeHtml(data.awbNote)) : '',
+      muted(`Nu ai schimbat tu adresa? Scrie-ne imediat la <a href="mailto:${COMPANY.email}" style="color:${C.moonInk}">${COMPANY.email}</a>.`),
+    ].join(''),
+  })
+  return { subject: `${title} — ${data.reference}`, html, text: [hello(data.name), intro, textDetails(rows), data.awbNote, `Nu ai schimbat tu adresa? Scrie-ne la ${COMPANY.email}.`].filter(Boolean).join('\n\n') + TEXT_FOOTER }
+}
+
+/** „Contul tău” (F4-5): pentru clienții de dinainte de lansarea contului. Se trimite o dată, la lansare. */
+export function accountInviteEmail(data: { name?: string | null; email: string }): Email {
+  const url = absoluteUrl(`/cont?${new URLSearchParams({ email: data.email })}`)
+  const title = 'Ai acum un cont pe Poșta Lunii'
+  const intro = 'Ți-am pregătit un loc unde găsești tot ce ține de plicurile tale:'
+  const items = [
+    'plicurile trimise și cele care urmează, cu urmărirea coletului;',
+    'plățile și facturile, gata de descărcat;',
+    'adresa de livrare, pe care o poți schimba oricând;',
+    'abonamentul: îl poți anula sau prelungi dintr-un click.',
+  ]
+  const list = `<ul style="margin:0 0 20px;padding-left:20px;font:16px/1.6 ${SANS};color:${C.ink}">${items.map((item) => `<li style="margin:0 0 6px">${escapeHtml(item)}</li>`).join('')}</ul>`
+  const how = `Nu ai nevoie de parolă: intri cu adresa ${data.email}, iar noi îți trimitem un cod pe email.`
+  const html = layout({
+    title,
+    preheader: 'Plicurile, plățile, facturile și adresa ta, într-un singur loc.',
+    body: [p(escapeHtml(hello(data.name))), p(escapeHtml(intro)), list, p(escapeHtml(how)), button(url, 'Intră în cont'), muted('Abonamentul tău merge mai departe exact ca până acum: nu trebuie să faci nimic.'), p('Cu drag,<br>Adina, de la Poșta Lunii')].join(''),
+  })
+  return {
+    subject: title,
+    html,
+    text: [hello(data.name), intro, items.map((item) => `- ${item}`).join('\n'), how, `Intră în cont: ${url}`, 'Abonamentul tău merge mai departe exact ca până acum.', 'Cu drag,\nAdina, de la Poșta Lunii'].join('\n\n') + TEXT_FOOTER,
   }
 }

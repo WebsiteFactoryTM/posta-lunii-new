@@ -5,6 +5,7 @@ import * as migration_20261213_172611_orders_monthly_amount from './20261213_172
 import * as migration_20261213_174530_coupons from './20261213_174530_coupons';
 import * as migration_20261213_181803_payments_invoice_flags from './20261213_181803_payments_invoice_flags';
 import * as migration_20261213_190037_audit_fixes from './20261213_190037_audit_fixes';
+import * as migration_20261214_072837_account_login from './20261214_072837_account_login';
 
 export const migrations = [
   {
@@ -40,6 +41,11 @@ export const migrations = [
   {
     up: migration_20261213_190037_audit_fixes.up,
     down: migration_20261213_190037_audit_fixes.down,
-    name: '20261213_190037_audit_fixes'
+    name: '20261213_190037_audit_fixes',
+  },
+  {
+    up: migration_20261214_072837_account_login.up,
+    down: migration_20261214_072837_account_login.down,
+    name: '20261214_072837_account_login'
   },
 ];

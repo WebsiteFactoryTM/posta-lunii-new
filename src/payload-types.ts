@@ -229,6 +229,17 @@ export interface Customer {
     unsubscribedAt?: string | null;
     unsubscribeToken?: string | null;
   };
+  login?: {
+    lastLoginAt?: string | null;
+    inviteSentAt?: string | null;
+    codeHash?: string | null;
+    codeExpiresAt?: string | null;
+    codeAttempts?: number | null;
+    codeSentAt?: string | null;
+    sendWindowStart?: string | null;
+    sendCount?: number | null;
+    sessionVersion?: number | null;
+  };
   notes?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -730,6 +741,19 @@ export interface CustomersSelect<T extends boolean = true> {
         status?: T;
         unsubscribedAt?: T;
         unsubscribeToken?: T;
+      };
+  login?:
+    | T
+    | {
+        lastLoginAt?: T;
+        inviteSentAt?: T;
+        codeHash?: T;
+        codeExpiresAt?: T;
+        codeAttempts?: T;
+        codeSentAt?: T;
+        sendWindowStart?: T;
+        sendCount?: T;
+        sessionVersion?: T;
       };
   notes?: T;
   updatedAt?: T;
