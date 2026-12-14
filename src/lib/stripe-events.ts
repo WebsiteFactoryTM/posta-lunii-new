@@ -11,6 +11,7 @@ import { notifyAdmin, notifyCustomer, orderAdminPath } from './notify'
 import { countPayments, ensureShipments, findPaymentByKey, orderFirstEdition, recordPayment } from './records'
 import { reminderDueForPayment, sendRenewalReminder } from './renewal'
 import { hasStripeKey, stripeApi } from './stripe-api'
+import { statusOf } from './subscription-status'
 
 /**
  * Evenimentele Stripe de după prima plată: plățile lunare ale abonamentelor,
@@ -294,13 +295,6 @@ export async function handleInvoicePaymentFailed(invoice: Stripe.Invoice): Promi
 
 type SubscriptionStatus = NonNullable<Order['subscriptionStatus']>
 
-function statusOf(subscription: Stripe.Subscription): SubscriptionStatus {
-  if (subscription.status === 'canceled' || subscription.status === 'incomplete_expired') return 'canceled'
-  if (subscription.status === 'past_due' || subscription.status === 'unpaid') return 'past_due'
-  // `cancel_at`: o dată de oprire (unele abonamente vechi au una pusă manual, după a 12-a plată).
-  if (subscription.cancel_at_period_end || subscription.cancel_at) return 'canceling'
-  return 'active'
-}
 
 async function currentSubscription(payload: Payload, event: Stripe.Subscription): Promise<Stripe.Subscription> {
   if (!hasStripeKey()) return event
@@ -311,12 +305,6 @@ async function currentSubscription(payload: Payload, event: Stripe.Subscription)
     return event
   }
 }
-
-/** O dată de oprire pusă la ~12 luni de la început: încheierea planificată, nu o anulare. */
-// Doar o dată pusă manual (`cancel_at` fără `cancel_at_period_end`): o anulare obișnuită din luna 13+
-// a unui abonament prelungit are și ea `cancel_at` departe de început, dar e o anulare.
-const plannedEnd = (subscription: Stripe.Subscription) =>
-  Boolean(!subscription.cancel_at_period_end && subscription.cancel_at && subscription.start_date && subscription.cancel_at - subscription.start_date >= 330 * 86_400)
 
 export async function handleSubscriptionUpdated(event: Stripe.Subscription): Promise<EventResult> {
   const payload = await getPayload({ config })
@@ -338,7 +326,6 @@ export async function handleSubscriptionUpdated(event: Stripe.Subscription): Pro
   if (next === 'canceling') {
     // Oprirea după a 12-a plată (pusă de webhook) nu e o anulare: nu deranjăm administratorul.
     if ((await paymentsMade(payload, order.id, subscription.id)) >= (order.envelopesTotal || SUBSCRIPTION_PAYMENTS)) return { order: order.reference, status: next, changed: true, reason: 'completed all payments' }
-    if (plannedEnd(subscription)) return { order: order.reference, status: next, changed: true, reason: 'planned end date (cancel_at)' }
     await notifyAdmin(payload, {
       title: 'Abonament anulat',
       intro: `Abonamentul ${order.reference} a fost anulat și se oprește la sfârșitul perioadei plătite.`,

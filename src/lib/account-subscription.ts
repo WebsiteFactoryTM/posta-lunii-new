@@ -11,6 +11,7 @@ import { notifyAdmin, notifyCustomer, orderAdminPath } from './notify'
 import { orderFirstEdition } from './records'
 import { absoluteUrl } from './site'
 import { paymentsMade, periodEnd } from './stripe-events'
+import { plannedEnd } from './subscription-status'
 import { hasStripeKey, stripeApi } from './stripe-api'
 
 /**
@@ -88,7 +89,8 @@ export async function cancelSubscription(payload: Payload, order: Order, reason:
   if (!state) return { ok: false, error: 'Comanda aceasta nu are un abonament care să poată fi anulat.' }
   const { subscription, made, total } = state
   const previous = order.subscriptionStatus ?? 'active'
-  if (subscription.cancel_at_period_end || subscription.cancel_at || previous === 'canceling') return { ok: true, notice: 'Abonamentul era deja anulat: se oprește la sfârșitul perioadei plătite.' }
+  // O dată de oprire pusă manual după a 12-a plată (`plannedEnd`) nu e o anulare: anularea o înlocuiește cu sfârșitul lunii plătite.
+  if (subscription.cancel_at_period_end || (subscription.cancel_at && !plannedEnd(subscription)) || previous === 'canceling') return { ok: true, notice: 'Abonamentul era deja anulat: se oprește la sfârșitul perioadei plătite.' }
   if (subscription.status === 'canceled' || !['active', 'past_due'].includes(previous)) return { ok: false, error: 'Abonamentul nu mai este activ.' }
   if (made >= total) return { ok: true, notice: 'Abonamentul se încheie oricum după această lună: nu mai urmează nicio plată.' }
 

@@ -8,6 +8,7 @@ import { orderView, type OrderView, type StripeFacts } from './account-view'
 import { firstEditionFor } from './editions'
 import { smartbillEnabled } from './smartbill'
 import { periodEnd } from './stripe-events'
+import { plannedEnd } from './subscription-status'
 import { hasStripeKey, stripeApi } from './stripe-api'
 
 /**
@@ -53,7 +54,8 @@ export async function subscriptionFacts(payload: Payload, subscriptionId: string
 export const factsOf = (subscription: Stripe.Subscription): NonNullable<StripeFacts> => ({
   status: subscription.status,
   cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end),
-  cancelAt: subscription.cancel_at ? new Date(subscription.cancel_at * 1000) : null,
+  // O dată de oprire pusă manual după a 12-a plată nu e o anulare: abonamentul se vede activ.
+  cancelAt: subscription.cancel_at && !plannedEnd(subscription) ? new Date(subscription.cancel_at * 1000) : null,
   periodEnd: periodEnd(subscription),
 })
 
