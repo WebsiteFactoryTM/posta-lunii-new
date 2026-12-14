@@ -15,6 +15,7 @@ import { findCoupon } from '@/lib/coupons'
 import { discountLabel, priceOrder, type Discount, type OrderPrice } from '@/lib/pricing'
 import { findCounty } from '@/lib/ro-counties'
 import { siteUrl } from '@/lib/site'
+import { checkoutOnsite } from '@/lib/site-texts'
 import { CheckoutConfigError, createCheckoutSession, missingCheckoutConfig, type StripeDiscount } from '@/lib/stripe-checkout'
 
 /**
@@ -23,6 +24,9 @@ import { CheckoutConfigError, createCheckoutSession, missingCheckoutConfig, type
  * browser nu e luat de bun (§4.3).
  */
 
+/** Acțiunile se pot apela și fără pagină: și ele răspund doar cu `CHECKOUT_ONSITE=1`. */
+const CLOSED = 'Comanda pe site nu este disponibilă încă.'
+
 export type CouponState =
   | { status: 'idle' }
   | { status: 'ok'; discount: Discount; message: string }
@@ -30,6 +34,7 @@ export type CouponState =
 
 /** „Aplică” din câmpul de cod: reducerea, ca pagina să arate sumarul corect. */
 export async function checkCoupon(code: string, line: string, variant: string): Promise<CouponState> {
+  if (!checkoutOnsite()) return { status: 'error', message: CLOSED }
   const clean = code.trim().toUpperCase().slice(0, 40)
   if (!/^[A-Z0-9_-]{2,40}$/.test(clean)) return { status: 'error', message: 'Scrie codul așa cum l-ai primit.' }
   if (!isProductLine(line) || !isVariantKey(variant)) return { status: 'error', message: 'Alege întâi varianta.' }
@@ -55,6 +60,7 @@ export type CheckoutState =
 const FB_RE = /^fb\.\d+\.\d+\.[A-Za-z0-9_-]+$/
 
 export async function startCheckout(prev: CheckoutState, form: FormData): Promise<CheckoutState> {
+  if (!checkoutOnsite()) return { status: 'error', message: CLOSED }
   try {
     return await prepareCheckout(prev, form)
   } catch (error) {

@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
+import { staffOnly } from '@/lib/access'
+
 /**
  * Declarațiile de retragere din contract trimise prin formularul de pe site
  * (`/retragere`). Se creează doar din server action, cu `overrideAccess`; din
@@ -18,8 +20,8 @@ export const Withdrawals: CollectionConfig = {
   },
   access: {
     create: () => false,
-    read: ({ req }) => Boolean(req.user),
-    update: ({ req }) => Boolean(req.user),
+    read: staffOnly,
+    update: staffOnly,
     delete: () => false,
   },
   fields: [

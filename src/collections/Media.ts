@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
+import { staffOnly } from '@/lib/access'
+
 const anyone = () => true
 
 /**
@@ -13,10 +15,11 @@ export const Media: CollectionConfig = {
   slug: 'media',
   labels: { singular: 'Imagine', plural: 'Imagini' },
   admin: { group: 'Conținut' },
-  access: { read: anyone },
+  access: { read: anyone, create: staffOnly, update: staffOnly, delete: staffOnly },
   upload: {
     staticDir: 'media',
-    mimeTypes: ['image/*'],
+    // Fără SVG: un SVG poate conține scripturi și ar fi servit de pe domeniul site-ului.
+    mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'],
     formatOptions: { format: 'webp', options: { quality: 82 } },
     imageSizes: [
       { name: 'thumbnail', width: 400, height: undefined, position: 'centre' },

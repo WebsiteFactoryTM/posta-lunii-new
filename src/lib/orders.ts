@@ -163,7 +163,9 @@ export async function recordOrder(session: CheckoutSession, info: PurchaseInfo) 
       },
       planAmount: order.amount,
       shippingAmount: 0,
-      envelopesTotal: order.variant ? ENVELOPES[order.variant] : 1,
+      // Un abonament are 12 plicuri și când varianta nu se recunoaște după sumă (preț schimbat, cod promoțional):
+      // cu 1, a doua plată ar fi oprit abonamentul.
+      envelopesTotal: order.variant ? ENVELOPES[order.variant] : session.mode === 'subscription' ? ENVELOPES['anual-recurent'] : 1,
       firstEdition: firstEditionFor(new Date(session.created * 1000)),
       subscriptionStatus: session.mode === 'subscription' ? 'active' : undefined,
       meta: { marketingConsent: info.ref?.marketing ?? false, fbp: info.ref?.fbp, fbc: info.ref?.fbc },

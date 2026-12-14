@@ -79,7 +79,7 @@ export async function upsertCustomer(payload: Payload, input: CustomerInput): Pr
     return existing
   }
 
-  const { doc } = await createOnce(
+  const { doc, created } = await createOnce(
     () =>
       payload.create({
         collection: 'customers',
@@ -96,6 +96,8 @@ export async function upsertCustomer(payload: Payload, input: CustomerInput): Pr
       }),
     () => findOne<Customer>(payload, 'customers', 'email', email),
   )
+  // Altă cerere a creat clientul în aceeași clipă: alegerea de la comandă („Nu vreau”) se aplică oricum.
+  if (!created) await writeNewsletterStatus(payload, doc.id, paidOrderTransition(input.newsletter))
   return doc
 }
 

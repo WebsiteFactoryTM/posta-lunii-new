@@ -17,7 +17,9 @@ import { sql } from '@payloadcms/db-postgres'
 
 import { customerForLogin } from '@/lib/account-login'
 import { accountInviteEmail } from '@/lib/email'
+import { emailTestMode } from '@/lib/email-test-mode'
 import { notifyCustomer } from '@/lib/notify'
+import { siteUrl } from '@/lib/site'
 
 const payload = await getPayload({ config })
 const send = process.env.SEND === '1'
@@ -25,6 +27,13 @@ const host = new URL(process.env.DATABASE_URL ?? 'postgres://x').hostname
 const dev = host.startsWith('ep-curly-breeze-b1vghpvf')
 if (send && !dev && process.env.PRODUCTIE !== 'da') throw new Error(`Refuz: baza nu e ramura dev (${host}). Pentru lansare: SEND=1 PRODUCTIE=da.`)
 if (send && !process.env.RESEND_API_KEY) throw new Error('Refuz: fără RESEND_API_KEY emailurile nu pleacă.')
+// Invitația se trimite o singură dată pe client: linkul și destinatarul trebuie să fie cele reale din prima.
+if (send && !dev) {
+  if (!/^https:\/\//.test(siteUrl) || /localhost|vercel\.app/.test(siteUrl)) throw new Error(`Refuz: linkurile din email ar duce la ${siteUrl}. Pune NEXT_PUBLIC_SITE_URL = adresa site-ului.`)
+  if (emailTestMode()) throw new Error('Refuz: EMAIL_TEST_INBOX e setată, invitațiile ar ajunge la căsuța de test și clienții ar rămâne marcați ca invitați.')
+  if (process.env.CHECKOUT_ONSITE !== '1') throw new Error('Refuz: fără CHECKOUT_ONSITE=1 aici, verifică întâi că /cont e pornit pe site (altfel linkul dă 404), apoi rulează cu CHECKOUT_ONSITE=1.')
+}
+console.log(`Linkurile din email duc la: ${siteUrl}/cont`)
 
 const rows = (result: unknown) => ((result as { rows?: Record<string, unknown>[] }).rows ?? [])
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))

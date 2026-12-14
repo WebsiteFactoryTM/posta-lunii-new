@@ -32,6 +32,10 @@ const LEASE_SECONDS = 120
 const MIN_INTERVAL_MS = 300
 /** Încercări pe lot nesigur (rețea, 5xx) în aceeași rulare; apoi rămâne pentru rularea următoare. */
 const UNCERTAIN_RETRIES = 2
+/** La trimiterea pe rând: atâtea emailuri respinse la început, fără niciunul acceptat = cererea e greșită, nu adresele. */
+const INVALID_STREAK = 5
+/** Dezabonările se verifică din nou la atâtea loturi. */
+const SKIP_EVERY = 20
 /** Pe previzualizare pleacă doar primele câteva, la căsuța de test; restul se marchează „Sărit”. */
 export const TEST_MODE_LIMIT = 3
 
@@ -326,12 +330,14 @@ export async function processCampaign(payload: Payload, id: number, options: Pro
       return campaignProgress(payload, id)
     }
 
-    // Cine s-a dezabonat de la pornire nu mai primește.
-    await exec(
-      payload,
-      sql`UPDATE "newsletter_sends" ns SET "status" = 'skipped', "error" = 'S-a dezabonat între timp', "updated_at" = now()
-          FROM "customers" c WHERE ns."customer_id" = c."id" AND ns."campaign_id" = ${id} AND ns."status" = 'pending' AND c."newsletter_status" <> 'subscribed'`,
-    )
+    // Cine s-a dezabonat de la pornire nu mai primește (verificat la început și din nou la fiecare SKIP_EVERY loturi).
+    const skipUnsubscribed = () =>
+      exec(
+        payload,
+        sql`UPDATE "newsletter_sends" ns SET "status" = 'skipped', "error" = 'S-a dezabonat între timp', "updated_at" = now()
+            FROM "customers" c WHERE ns."customer_id" = c."id" AND ns."campaign_id" = ${id} AND ns."status" = 'pending' AND c."newsletter_status" <> 'subscribed'`,
+      )
+    await skipUnsubscribed()
     // Loturile întrerupte demult nu se mai pot retrimite în siguranță (Resend uită cheia după 24 de ore).
     await exec(
       payload,
@@ -343,10 +349,15 @@ export async function processCampaign(payload: Payload, id: number, options: Pro
       await exec(payload, sql`SELECT "batch" FROM "newsletter_sends" WHERE "campaign_id" = ${id} AND "status" = 'sending' AND "batch" IS NOT NULL GROUP BY "batch" ORDER BY min("id")`),
     ).map((row) => String(row.batch))
     const attempts = new Map<string, number>()
+    // Loturile care au mai fost trimise o dată (rulare oprită, timeout): poate au plecat deja.
+    // Rândurile lor nu se desfac niciodată; se reiau doar cu aceeași cheie.
+    const maybeDelivered = new Set<string>(queue)
     let lastRequest = 0
+    let batches = 0
 
     while (Date.now() < deadline - 3000) {
       if (!(await renewLease(payload, id))) break
+      if (++batches % SKIP_EVERY === 0) await skipUnsubscribed()
 
       let key = queue.shift()
       if (!key) {
@@ -385,25 +396,65 @@ export async function processCampaign(payload: Payload, id: number, options: Pro
           await markSent(payload, deliver.map((r, i) => ({ id: r.id, resendId: outcome.ids[i] ?? '' })))
           break
         case 'rate-limited':
-          // Nu a plecat nimic: lotul se desface și se reia.
-          await markRows(payload, deliver.map((r) => r.id), 'pending', null)
+          // Lot nou: nu a plecat nimic, se desface și se reia. Lot care a mai fost trimis o dată:
+          // poate a plecat atunci, deci rămâne „Se trimite” și se reia cu aceeași cheie.
+          if (maybeDelivered.has(key)) queue.unshift(key)
+          else await markRows(payload, deliver.map((r) => r.id), 'pending', null)
           if (Date.now() + outcome.retryAfterMs > deadline - 3000) return await finish(payload, id, campaign)
           await sleep(outcome.retryAfterMs)
           break
         case 'quota':
         case 'auth':
-          await markRows(payload, deliver.map((r) => r.id), 'pending', null)
+          if (!maybeDelivered.has(key)) await markRows(payload, deliver.map((r) => r.id), 'pending', null)
           await stopWithError(payload, id, outcome.kind === 'quota' ? `Limita de emailuri a contului Resend e atinsă: ${outcome.message}` : `Resend refuză trimiterea: ${outcome.message}`)
           return await finish(payload, id, campaign)
-        case 'invalid':
-          // Un email greșit oprește tot lotul: îi trimitem pe rând, ca să-l găsim doar pe el.
-          for (const [i, r] of deliver.entries()) {
+        case 'invalid': {
+          // Un email greșit oprește tot lotul (nu a plecat nimic): îi trimitem pe rând, ca să-l găsim doar pe el.
+          // Pe rând tot cu dreptul de a trimite prelungit și în bugetul rulării; ce nu apucăm revine „În așteptare”.
+          const release = (from: number) => markRows(payload, deliver.slice(from).map((r) => r.id), 'pending', null)
+          const rejected: Array<{ id: number; message: string }> = []
+          let i = 0
+          let retries = 0
+          while (i < deliver.length) {
+            if (Date.now() > deadline - 3000 || !(await renewLease(payload, id))) {
+              await markRows(payload, rejected.map((r) => r.id), 'failed', 'Respins de Resend')
+              await release(i)
+              return await finish(payload, id, campaign)
+            }
+            const r = deliver[i]
             const single = await transport.one(messages[i], `${key}-${r.id}`)
-            if (single.kind === 'sent') await markSent(payload, [{ id: r.id, resendId: single.ids[0] ?? '' }])
-            else await markRows(payload, [r.id], 'failed', single.kind === 'invalid' ? `Respins de Resend: ${single.message}` : `Rezultat nesigur: ${single.kind}`)
+            if (single.kind === 'sent') {
+              await markSent(payload, [{ id: r.id, resendId: single.ids[0] ?? '' }])
+            } else if (single.kind === 'invalid') {
+              rejected.push({ id: r.id, message: single.message })
+              // Primele emailuri respinse toate: problema e a cererii (expeditor, antet), nu a unei adrese.
+              if (rejected.length === i + 1 && rejected.length >= INVALID_STREAK && deliver.length > INVALID_STREAK) {
+                await release(0)
+                await stopWithError(payload, id, `Resend respinge emailurile campaniei: ${single.message}`)
+                return await finish(payload, id, campaign)
+              }
+            } else if (single.kind === 'rate-limited' && retries < 5 && Date.now() + single.retryAfterMs < deadline - 3000) {
+              // Nu a plecat: același email, după pauză.
+              retries += 1
+              await sleep(single.retryAfterMs)
+              continue
+            } else if (single.kind === 'rate-limited' || single.kind === 'quota' || single.kind === 'auth') {
+              // Nu a plecat nimic din ce a rămas: revine „În așteptare”, nu „Eșuat”.
+              await markRows(payload, rejected.map((x) => x.id), 'failed', 'Respins de Resend')
+              await release(i)
+              if (single.kind !== 'rate-limited') {
+                await stopWithError(payload, id, single.kind === 'quota' ? `Limita de emailuri a contului Resend e atinsă: ${single.message}` : `Resend refuză trimiterea: ${single.message}`)
+              }
+              return await finish(payload, id, campaign)
+            } else {
+              await markRows(payload, [r.id], 'failed', `Rezultat nesigur: ${single.kind}`)
+            }
+            i += 1
             await sleep(MIN_INTERVAL_MS)
           }
+          for (const r of rejected) await markRows(payload, [r.id], 'failed', `Respins de Resend: ${r.message}`)
           break
+        }
         case 'key-conflict':
           await markRows(payload, deliver.map((r) => r.id), 'failed', `Rezultat nesigur (cheie Resend refolosită): ${outcome.message}`)
           break
@@ -412,6 +463,7 @@ export async function processCampaign(payload: Payload, id: number, options: Pro
           // Poate a plecat, poate nu: rândurile rămân „Se trimite” și se retrimit cu aceeași cheie.
           const tries = (attempts.get(key) ?? 0) + 1
           attempts.set(key, tries)
+          maybeDelivered.add(key)
           if (tries > UNCERTAIN_RETRIES) {
             await exec(payload, sql`UPDATE "campaigns" SET "last_error" = ${`Resend nu răspunde clar (${outcome.kind === 'busy' ? 'cerere în lucru' : outcome.message}); se reia automat.`} WHERE "id" = ${id}`)
             return await finish(payload, id, campaign)

@@ -9,6 +9,8 @@ import { runIntegralReminders } from '@/lib/renewal'
  * (F4-6). La abonamentul lunar, reamintirea pleacă din webhook, la plata
  * penultimă. Zilnic, vezi `vercel.json`.
  */
+export const maxDuration = 300
+
 export async function GET(request: Request) {
   if (!isCronRequest(request)) return cronUnauthorized()
   const payload = await getPayload({ config })

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore }
 
 import { CONSENT_COOKIE, CONSENT_MAX_AGE_DAYS, CONSENT_VERSION, GA_MEASUREMENT_ID, trackingBlockedHere } from '@/lib/legal'
 import { disableMetaPixel, enableMetaPixel } from '@/lib/meta-pixel'
+import { isPrivatePath, withoutQuery } from '@/lib/private-paths'
 
 /**
  * Bannerul de consimțământ pentru cookie-uri + încărcarea Google Analytics 4 și
@@ -91,7 +92,8 @@ function enableAnalytics() {
   script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_MEASUREMENT_ID)}`
   document.head.appendChild(script)
   gtag('js', new Date())
-  gtag('config', GA_MEASUREMENT_ID)
+  // Pe `/cont` și `/dezabonare` adresa poate purta emailul, codul de conectare sau tokenul: pleacă doar calea.
+  gtag('config', GA_MEASUREMENT_ID, isPrivatePath(location.pathname) ? { page_location: withoutQuery(location.href) } : {})
 }
 
 function disableAnalytics() {

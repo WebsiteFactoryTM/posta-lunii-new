@@ -5,6 +5,7 @@ import { Suspense, useEffect, useRef } from 'react'
 
 import { PRODUCT_LINES, VARIANTS, type ProductLine } from '@/lib/checkout'
 import { onMetaPixelReady, trackMeta } from '@/lib/meta-pixel'
+import { isPrivatePath } from '@/lib/private-paths'
 import { POSTA_SECRETA_PLANS } from '@/lib/posta-secreta-plans'
 
 /**
@@ -24,6 +25,7 @@ function RouteChangePageViews() {
       return
     }
     last.current = key
+    if (isPrivatePath(pathname)) return
     trackMeta('PageView')
   }, [pathname, search])
 

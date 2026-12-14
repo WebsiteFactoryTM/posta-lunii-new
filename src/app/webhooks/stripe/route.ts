@@ -93,7 +93,7 @@ export async function POST(request: Request) {
       invoiceAfterResponse(result.paymentId)
       customerTypesAfterResponse({
         references: typeof result.order === 'string' ? [result.order] : [],
-        paymentIds: typeof result.payment === 'number' ? [result.payment] : [],
+        paymentIds: typeof result.payment === 'number' ? [result.payment] : typeof result.paymentId === 'number' ? [result.paymentId] : [],
       })
       return json({ received: true, ...result })
     } catch (error) {

@@ -68,7 +68,7 @@ export const EMPTY_CHECKOUT: Omit<CheckoutInput, 'line' | 'variant'> = {
   newsletterOptOut: false,
 }
 
-const text = (value: FormDataEntryValue | null | undefined, max = 200) => (typeof value === 'string' ? value.trim().slice(0, max) : '')
+const text = (value: FormDataEntryValue | null | undefined, max = 200) => (typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max) : '')
 
 /** FormData → date curate (serverul nu are încredere în nimic din browser). */
 export function parseCheckoutForm(form: FormData): CheckoutInput {

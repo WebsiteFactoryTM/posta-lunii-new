@@ -1,12 +1,14 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 
 import { CheckoutForm } from '@/components/checkout/CheckoutForm'
 import { isProductLine } from '@/lib/checkout'
 import { isVariantKey } from '@/lib/checkout-form'
 import { editionLabel, firstEditionFor } from '@/lib/editions'
 import { COMPANY } from '@/lib/legal'
+import { checkoutOnsite } from '@/lib/site-texts'
 
 import '@/styles/checkout.css'
 
@@ -21,7 +23,9 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 
 /** Pagina de comandă (§4.3 din PLAN.md). Linkul vine de pe pagina de prețuri: `/comanda?linie=…&varianta=…`. */
 export default async function OrderPage({ searchParams }: Props) {
+  // Până la lansare (`CHECKOUT_ONSITE=1`) pagina nu există: comenzile merg prin butoanele Stripe.
   const params = await searchParams
+  if (!checkoutOnsite()) notFound()
   const line = isProductLine(params.linie) ? params.linie : 'posta-lunii'
   const variant = isVariantKey(params.varianta) ? params.varianta : 'anual-recurent'
   const back = line === 'posta-secreta' ? '/posta-secreta#preturi' : '/#preturi'

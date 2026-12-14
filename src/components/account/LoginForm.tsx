@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useEffect, useId, useRef, useState } from 'react'
+import { useActionState, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
 import { loginAction, type LoginState } from '@/app/(frontend)/cont/actions'
 import { CODE_LENGTH, CODE_TTL_MINUTES } from '@/lib/account-limits'
@@ -18,6 +18,12 @@ export function LoginForm({ initial, next }: Props) {
   const codeForm = useRef<HTMLFormElement>(null)
   const codeInput = useRef<HTMLInputElement>(null)
   const [wait, setWait] = useState(0)
+
+  // Linkul din email (`/cont?email=…&cod=…`) a completat deja formularul: emailul și codul
+  // dispar din adresă înainte să pornească orice script de statistici (și din istoric).
+  useLayoutEffect(() => {
+    if (/[?&](cod|email)=/.test(window.location.search)) window.history.replaceState(null, '', window.location.pathname)
+  }, [])
 
   // Numărătoarea până la „Retrimite codul”.
   useEffect(() => {

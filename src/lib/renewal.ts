@@ -77,7 +77,9 @@ export async function runIntegralReminders(payload: Payload, now = new Date()) {
     where: {
       and: [{ variant: { equals: 'anual-integral' } }, { paymentStatus: { equals: 'paid' } }, { status: { not_equals: 'cancelled' } }, { renewalReminderSentAt: { exists: false } }],
     },
-    limit: 500,
+    // Cele mai vechi întâi: ele ajung la penultimul plic. (Sortarea implicită, cele mai noi întâi, le-ar fi lăsat pe dinafară peste 500.)
+    sort: 'createdAt',
+    limit: 2000,
     depth: 0,
     overrideAccess: true,
   })

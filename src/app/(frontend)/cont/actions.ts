@@ -46,26 +46,18 @@ export async function loginAction(prev: LoginState, form: FormData): Promise<Log
         await startSession(result.customerId, result.version)
         redirect(next ?? '/cont')
       }
-      if (result.status === 'expired') return { step: 'code', email, resendIn: 0, error: 'Codul a expirat sau a fost încercat de prea multe ori. Cere un cod nou.' }
-      return {
-        step: 'code',
-        email,
-        resendIn: 0,
-        error: result.attemptsLeft ? `Codul nu e corect. Mai poți încerca de ${result.attemptsLeft === 1 ? 'o dată' : `${result.attemptsLeft} ori`}.` : 'Codul nu e corect.',
-      }
+      // Același mesaj pentru cod greșit, expirat sau email fără cont: răspunsul nu spune dacă adresa e a unui client.
+      return { step: 'code', email, resendIn: 0, error: 'Codul nu e corect sau a expirat. Verifică-l sau cere un cod nou.' }
     }
 
     // Trimite (sau retrimite) codul.
     const sent = await requestLoginCode(payload, email, { next })
     switch (sent.status) {
+      // Pauza dintre coduri și limita pe oră arată la fel ca un cod trimis: altfel ar spune că adresa are cont.
       case 'sent':
-        return { step: 'code', email, resendIn: RESEND_COOLDOWN_SECONDS, notice: prev.step === 'code' ? 'Ți-am trimis un cod nou.' : undefined }
       case 'cooldown':
-        return { step: 'code', email, resendIn: sent.retryInSeconds, notice: 'Ți-am trimis deja un cod acum câteva clipe. Verifică emailul (și dosarul Spam).' }
-      case 'limited': {
-        const error = 'Ai cerut prea multe coduri. Încearcă din nou peste o oră sau scrie-ne.'
-        return prev.step === 'code' ? { step: 'code', email, resendIn: 0, error } : { step: 'email', email, error }
-      }
+      case 'limited':
+        return { step: 'code', email, resendIn: RESEND_COOLDOWN_SECONDS, notice: prev.step === 'code' ? 'Am trimis un cod nou, dacă se putea. Dacă nu ajunge în câteva minute, folosește-l pe ultimul primit sau încearcă mai târziu. Verifică și dosarul Spam.' : undefined }
       default:
         return { step: 'email', email, error: 'Nu am putut trimite emailul acum. Încearcă din nou peste un minut.' }
     }

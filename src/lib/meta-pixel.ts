@@ -5,6 +5,7 @@
  */
 
 import { META_PIXEL_ID, trackingBlockedHere } from './legal'
+import { isPrivatePath } from './private-paths'
 
 type Fbq = ((...args: unknown[]) => void) & {
   callMethod?: (...args: unknown[]) => void
@@ -62,7 +63,8 @@ export function enableMetaPixel() {
   w.fbq('set', 'autoConfig', false, META_PIXEL_ID)
   w.fbq('init', META_PIXEL_ID)
   // PageView pentru pagina pe care s-a dat acordul (sau pe care s-a încărcat site-ul).
-  w.fbq('track', 'PageView')
+  // Nu și pe `/cont` / `/dezabonare`: pixelul trimite adresa întreagă (email, cod de conectare, token).
+  if (!isPrivatePath(location.pathname)) w.fbq('track', 'PageView')
   window.dispatchEvent(new Event(READY_EVENT))
 }
 

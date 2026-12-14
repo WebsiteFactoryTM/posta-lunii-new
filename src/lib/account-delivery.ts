@@ -28,6 +28,8 @@ export function allowedMethods(current: string | null | undefined): DeliveryMeth
 export type DeliveryChange = { ok: true; awbNote: string | null } | { ok: false; errors: CheckoutErrors; message?: string }
 
 export async function changeDelivery(payload: Payload, order: Order, input: DeliveryInput): Promise<DeliveryChange> {
+  // Pagina ascunde formularul pentru comenzile rambursate sau anulate; acțiunea se poate apela și direct.
+  if (order.paymentStatus !== 'paid' || order.status === 'cancelled') return { ok: false, errors: {}, message: 'Livrarea acestei comenzi nu mai poate fi schimbată. Scrie-ne și te ajutăm.' }
   const allowed = allowedMethods(order.deliveryMethod)
   if (!allowed.includes(input.method)) return { ok: false, errors: { method: 'Pentru altă metodă de livrare, scrie-ne: se schimbă și prețul transportului.' } }
   // Țara rămâne de aceeași parte: România (Poșta Română, Sameday) sau străinătate (internațional, același preț oriunde).

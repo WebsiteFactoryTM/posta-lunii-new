@@ -1,4 +1,3 @@
-import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Caveat, Fraunces, Instrument_Sans } from 'next/font/google'
 import Script from 'next/script'
@@ -6,6 +5,7 @@ import Script from 'next/script'
 import { CookieConsent } from '@/components/CookieConsent'
 import { MetaPageViews } from '@/components/MetaPixelEvents'
 import { Motion } from '@/components/Motion'
+import { SiteAnalytics } from '@/components/SiteAnalytics'
 import { consentDefaultScript } from '@/lib/consent'
 import { getSettings } from '@/lib/payload-content'
 import { absoluteUrl, LANG, LOCALE, siteUrl } from '@/lib/site'
@@ -144,7 +144,7 @@ export default function FrontendLayout({ children }: { children: React.ReactNode
         <Motion />
         <CookieConsent />
         <MetaPageViews />
-        <Analytics />
+        <SiteAnalytics />
       </body>
     </html>
   )

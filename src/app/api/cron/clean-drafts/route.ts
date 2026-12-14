@@ -4,6 +4,8 @@ import config from '@payload-config'
 import { cronUnauthorized, isCronRequest } from '@/lib/cron'
 import { cleanDrafts } from '@/lib/drafts'
 
+export const maxDuration = 300
+
 /** Curățarea de noapte a ciornelor de comandă neplătite (vezi `vercel.json`, F2-11). */
 export async function GET(request: Request) {
   if (!isCronRequest(request)) return cronUnauthorized()

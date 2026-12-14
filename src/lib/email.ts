@@ -532,7 +532,8 @@ export type SubscriptionEndedData = {
 export function subscriptionCompletedEmail(data: SubscriptionEndedData): Email {
   const secret = data.line === 'posta-secreta'
   const product = secret ? 'Poșta Secretă' : 'Poșta Lunii'
-  const again = absoluteUrl(`/comanda?linie=${data.line}&varianta=anual-recurent`)
+  // Înainte de lansare `/comanda` nu există: linkul duce la prețuri.
+  const again = absoluteUrl(checkoutOnsite() ? `/comanda?linie=${data.line}&varianta=anual-recurent` : secret ? '/posta-secreta#preturi' : '/#preturi')
   const hello = data.name ? `Dragă ${data.name.split(' ')[0]},` : 'Bună,'
   const title = `Abonamentul tău ${product} s-a încheiat`
   const intro = `Ai fost alături de noi ${data.payments} luni, iar abonamentul ${data.reference} s-a încheiat, așa cum era stabilit. Nu se mai retrage nimic de pe card.`

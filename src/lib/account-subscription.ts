@@ -62,9 +62,17 @@ async function moveStatus(payload: Payload, orderId: number, from: string[], to:
   return ((result as { rows?: unknown[] }).rows?.length ?? 0) === 1
 }
 
-async function setStatus(payload: Payload, orderId: number, status: string) {
-  await payload.db.drizzle.execute(sql`UPDATE "orders" SET "subscription_status" = ${status}, "updated_at" = now() WHERE "id" = ${orderId}`)
+/** Revenirea după o eroare Stripe: doar dacă starea e încă cea pusă de noi (un webhook sosit între timp are întâietate). */
+async function setStatus(payload: Payload, orderId: number, status: string, from: string) {
+  await payload.db.drizzle.execute(sql`UPDATE "orders" SET "subscription_status" = ${status}, "updated_at" = now() WHERE "id" = ${orderId} AND "subscription_status" = ${from}`)
 }
+
+/**
+ * Comanda spune „se oprește”, dar Stripe nu are nicio oprire: o anulare mai veche nu a ajuns la Stripe
+ * (funcție oprită la mijloc). După un minut nu mai e un dublu-clic în lucru și starea se repară.
+ */
+const staleCanceling = (order: Order, subscription: Stripe.Subscription) =>
+  order.subscriptionStatus === 'canceling' && !subscription.cancel_at_period_end && !subscription.cancel_at && Date.parse(order.updatedAt) < Date.now() - 60_000
 
 // ---------------------------------------------------------------------------
 // Anularea (F4-4)
@@ -90,11 +98,12 @@ export async function cancelSubscription(payload: Payload, order: Order, reason:
   const { subscription, made, total } = state
   const previous = order.subscriptionStatus ?? 'active'
   // O dată de oprire pusă manual după a 12-a plată (`plannedEnd`) nu e o anulare: anularea o înlocuiește cu sfârșitul lunii plătite.
-  if (subscription.cancel_at_period_end || (subscription.cancel_at && !plannedEnd(subscription)) || previous === 'canceling') return { ok: true, notice: 'Abonamentul era deja anulat: se oprește la sfârșitul perioadei plătite.' }
-  if (subscription.status === 'canceled' || !['active', 'past_due'].includes(previous)) return { ok: false, error: 'Abonamentul nu mai este activ.' }
+  const redo = staleCanceling(order, subscription)
+  if (subscription.cancel_at_period_end || (subscription.cancel_at && !plannedEnd(subscription)) || (previous === 'canceling' && !redo)) return { ok: true, notice: 'Abonamentul era deja anulat: se oprește la sfârșitul perioadei plătite.' }
+  if (subscription.status === 'canceled' || !['active', 'past_due', 'canceling'].includes(previous)) return { ok: false, error: 'Abonamentul nu mai este activ.' }
   if (made >= total) return { ok: true, notice: 'Abonamentul se încheie oricum după această lună: nu mai urmează nicio plată.' }
 
-  if (!(await moveStatus(payload, order.id, ['active', 'past_due'], 'canceling'))) return { ok: true, notice: 'Abonamentul era deja anulat.' }
+  if (!redo && !(await moveStatus(payload, order.id, ['active', 'past_due'], 'canceling'))) return { ok: true, notice: 'Abonamentul era deja anulat.' }
   let updated: Stripe.Subscription
   try {
     updated = await stripeApi().subscriptions.update(subscription.id, {
@@ -105,7 +114,8 @@ export async function cancelSubscription(payload: Payload, order: Order, reason:
       },
     })
   } catch (error) {
-    await setStatus(payload, order.id, previous)
+    // Stripe nu a primit anularea: comanda arată din nou ce e adevărat (activ), ca anularea să poată fi reîncercată.
+    await setStatus(payload, order.id, redo ? 'active' : previous, 'canceling')
     payload.logger.error({ err: error }, `[posta-lunii] cont: anularea abonamentului ${order.reference} a eșuat în Stripe`)
     return UNAVAILABLE
   }
@@ -131,7 +141,10 @@ export async function resumeSubscription(payload: Payload, order: Order): Promis
   if (state === undefined) return UNAVAILABLE
   if (!state) return { ok: false, error: 'Comanda aceasta nu are un abonament de reluat.' }
   const { subscription, made, total } = state
-  if (!subscription.cancel_at_period_end || subscription.status === 'canceled') return { ok: true, notice: 'Abonamentul este deja activ.' }
+  if (!subscription.cancel_at_period_end || subscription.status === 'canceled') {
+    if (subscription.status !== 'canceled' && staleCanceling(order, subscription)) await setStatus(payload, order.id, 'active', 'canceling')
+    return { ok: true, notice: 'Abonamentul este deja activ.' }
+  }
   if (made >= total - 1) return { ok: false, error: 'Abonamentul e aproape de final: folosește „Continuă încă 12 luni”.' }
 
   if (!(await moveStatus(payload, order.id, ['canceling'], 'active'))) return { ok: true, notice: 'Abonamentul este deja activ.' }
@@ -139,7 +152,7 @@ export async function resumeSubscription(payload: Payload, order: Order): Promis
   try {
     updated = await stripeApi().subscriptions.update(subscription.id, { cancel_at_period_end: false })
   } catch (error) {
-    await setStatus(payload, order.id, 'canceling')
+    await setStatus(payload, order.id, 'canceling', 'active')
     payload.logger.error({ err: error }, `[posta-lunii] cont: reluarea abonamentului ${order.reference} a eșuat în Stripe`)
     return UNAVAILABLE
   }
@@ -172,8 +185,8 @@ export async function extendSubscription(payload: Payload, order: Order): Promis
   if (!state) return { ok: false, error: 'Comanda aceasta nu are un abonament de prelungit.' }
   const { subscription, made, total } = state
   const previous = order.subscriptionStatus ?? 'active'
+  if (subscription.status !== 'canceled' && (subscription.status === 'past_due' || subscription.status === 'unpaid' || previous === 'past_due')) return { ok: false, error: 'Ultima plată nu a trecut: actualizează întâi cardul, apoi poți prelungi.' }
   if (subscription.status === 'canceled' || !['active', 'canceling'].includes(previous)) return { ok: false, error: 'Abonamentul s-a încheiat. Poți începe unul nou din pagina de comandă.' }
-  if (subscription.status === 'past_due' || subscription.status === 'unpaid') return { ok: false, error: 'Ultima plată nu a trecut: actualizează întâi cardul, apoi poți prelungi.' }
   if (made < total - 1) return { ok: false, error: 'Prelungirea se poate face din ultimele două luni ale abonamentului.' }
 
   const next = total + EXTENSION_MONTHS
@@ -189,7 +202,8 @@ export async function extendSubscription(payload: Payload, order: Order): Promis
     else if (subscription.cancel_at) await stripeApi().subscriptions.update(subscription.id, { cancel_at: '' })
   } catch (error) {
     await payload.db.drizzle.execute(sql`
-      UPDATE "orders" SET "envelopes_total" = ${total}, "subscription_status" = ${previous}, "updated_at" = now() WHERE "id" = ${order.id}
+      UPDATE "orders" SET "envelopes_total" = ${total}, "subscription_status" = ${previous}, "renewal_reminder_sent_at" = ${order.renewalReminderSentAt ?? null}, "updated_at" = now()
+      WHERE "id" = ${order.id} AND "envelopes_total" = ${next} AND "subscription_status" = 'active'
     `)
     payload.logger.error({ err: error }, `[posta-lunii] cont: prelungirea abonamentului ${order.reference} a eșuat în Stripe`)
     return UNAVAILABLE
