@@ -224,6 +224,10 @@ export interface Order {
  */
 export interface Customer {
   id: number;
+  /**
+   * Se calculează singur din comenzi. Abonat: abonament de 12 luni în curs. Neabonat: a cumpărat un plic sau abonamentul s-a încheiat. Client: doar cumpărături din magazin.
+   */
+  customerType?: ('abonat' | 'neabonat' | 'client' | 'none') | null;
   email: string;
   name?: string | null;
   phone?: string | null;
@@ -436,11 +440,19 @@ export interface Campaign {
     [k: string]: unknown;
   };
   /**
-   * Doar clienților abonați la noutăți. Un filtru gol înseamnă „toți”. Filtrele se combină: clientul trebuie să aibă o comandă plătită care le îndeplinește pe toate.
+   * Doar clienților abonați la noutăți: cei dezabonați nu primesc campania, nici dacă sunt aleși.
    */
   segment: {
+    mode: 'filters' | 'selected';
+    /**
+     * Caută după email. Apar doar clienții abonați la noutăți.
+     */
+    recipients?: (number | Customer)[] | null;
     lines?: ('posta-lunii' | 'posta-secreta')[] | null;
-    audience: 'all' | 'active' | 'former';
+    /**
+     * Gol = toți. Abonat = abonament de 12 luni în curs; Neabonat = un plic sau abonament încheiat. Cu un produs ales, socotit pe acel produs.
+     */
+    customerTypes?: ('abonat' | 'neabonat' | 'client')[] | null;
     variants?: ('lunar' | 'anual-recurent' | 'anual-integral')[] | null;
     subscriptionStatuses?: ('active' | 'past_due' | 'canceling' | 'canceled' | 'completed')[] | null;
     deliveryMethods?: ('posta-romana' | 'sameday-home' | 'sameday-easybox' | 'posta-international')[] | null;
@@ -831,6 +843,7 @@ export interface ShipmentsSelect<T extends boolean = true> {
  * via the `definition` "customers_select".
  */
 export interface CustomersSelect<T extends boolean = true> {
+  customerType?: T;
   email?: T;
   name?: T;
   phone?: T;
@@ -898,8 +911,10 @@ export interface CampaignsSelect<T extends boolean = true> {
   segment?:
     | T
     | {
+        mode?: T;
+        recipients?: T;
         lines?: T;
-        audience?: T;
+        customerTypes?: T;
         variants?: T;
         subscriptionStatuses?: T;
         deliveryMethods?: T;

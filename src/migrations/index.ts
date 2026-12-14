@@ -8,6 +8,7 @@ import * as migration_20261213_190037_audit_fixes from './20261213_190037_audit_
 import * as migration_20261214_072837_account_login from './20261214_072837_account_login';
 import * as migration_20261214_134710_newsletter from './20261214_134710_newsletter';
 import * as migration_20261214_143347_newsletter_existing from './20261214_143347_newsletter_existing';
+import * as migration_20261214_161237_customer_type from './20261214_161237_customer_type';
 
 export const migrations = [
   {
@@ -58,6 +59,11 @@ export const migrations = [
   {
     up: migration_20261214_143347_newsletter_existing.up,
     down: migration_20261214_143347_newsletter_existing.down,
-    name: '20261214_143347_newsletter_existing'
+    name: '20261214_143347_newsletter_existing',
+  },
+  {
+    up: migration_20261214_161237_customer_type.up,
+    down: migration_20261214_161237_customer_type.down,
+    name: '20261214_161237_customer_type',
   },
 ];

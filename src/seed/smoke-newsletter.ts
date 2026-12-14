@@ -13,6 +13,7 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 import { sql } from '@payloadcms/db-postgres'
 
+import { refreshCustomerTypes } from '@/lib/customer-type'
 import { unsubscribeByToken } from '@/lib/newsletter-preferences'
 import type { NewsletterMessage } from '@/lib/newsletter-email'
 import {
@@ -27,7 +28,7 @@ import {
   type Segment,
 } from '@/lib/newsletter-send'
 import type { NewsletterTransport, SendOutcome } from '@/lib/resend-batch'
-import type { Campaign, Customer } from '@/payload-types'
+import type { Campaign, Customer, Order, Shipment } from '@/payload-types'
 
 const payload = await getPayload({ config })
 const host = new URL(process.env.DATABASE_URL ?? 'postgres://x').hostname
@@ -69,6 +70,8 @@ const paragraph = (text: string) => ({ type: 'paragraph', version: 1, direction:
 const body: Campaign['body'] = { root: { type: 'root', version: 1, direction: 'ltr', format: '', indent: 0, children: [paragraph('Bună! Ediția nouă pleacă luni.')] } }
 
 const customers: Customer[] = []
+const orders: number[] = []
+const shipments: number[] = []
 const campaigns: number[] = []
 const savedEnv = { EMAIL_TEST_INBOX: process.env.EMAIL_TEST_INBOX, VERCEL_ENV: process.env.VERCEL_ENV }
 delete process.env.EMAIL_TEST_INBOX
@@ -79,8 +82,10 @@ try {
   const segments: Array<[string, Segment]> = [
     ['toți', {}],
     ['Poșta Lunii', { lines: ['posta-lunii'] }],
-    ['Poșta Secretă, activi', { lines: ['posta-secreta'], audience: 'active' }],
-    ['foști', { audience: 'former' }],
+    ['Poșta Secretă, abonați', { lines: ['posta-secreta'], customerTypes: ['abonat'] }],
+    ['neabonați', { customerTypes: ['neabonat'] }],
+    ['abonați sau neabonați', { customerTypes: ['abonat', 'neabonat'] }],
+    ['clienți (magazin)', { customerTypes: ['client'] }],
     ['abonament lunar activ / restant', { variants: ['anual-recurent'], subscriptionStatuses: ['active', 'past_due'] }],
     ['easybox, România', { deliveryMethods: ['sameday-easybox'], region: 'ro' }],
     ['străinătate', { region: 'abroad' }],
@@ -103,14 +108,70 @@ try {
     return doc
   }
   const ana = await make('ana', 'subscribed')
-  await make('bob', 'subscribed')
-  await make('dan', 'unsubscribed')
+  const bob = await make('bob', 'subscribed')
+  const dan = await make('dan', 'unsubscribed')
   await make('ema', 'none')
   const fane = await make('fane', 'subscribed')
   const gelu = await make('gelu', 'subscribed', false)
   check('abonat: data abonării pusă de hook', Boolean(ana.newsletter?.subscribedAt))
   const after = await countRecipients(payload, {})
   check('se numără doar cei abonați (ana, bob, fane, gelu)', after === before + 4, { before, after })
+
+  // --- Tipul clientului: calculat din comenzi, salvat pe client, folosit de filtre ---
+  const typeOf = async (id: number) => String((await rows(sql`SELECT "customer_type" AS "t" FROM "customers" WHERE "id" = ${id}`))[0]?.t)
+  const countType = (types: Segment['customerTypes'], lines?: Segment['lines']) => countRecipients(payload, { customerTypes: types, lines })
+  const baseAbonat = await countType(['abonat'])
+  const baseNeabonat = await countType(['neabonat'])
+  const basePsNeabonat = await countType(['neabonat'], ['posta-secreta'])
+  check('client nou fără comenzi: „Fără comandă plătită”', (await typeOf(ana.id)) === 'none')
+  const order = async (name: string, data: Partial<Order>) => {
+    const doc = (await payload.create({
+      collection: 'orders',
+      overrideAccess: true,
+      depth: 0,
+      data: { reference: `SMOKE-NL-${stamp}-${name}`, email: mail(name).toUpperCase(), name: `Test ${name}`, paymentStatus: 'paid', source: 'site', ...data },
+    })) as Order
+    orders.push(doc.id)
+    return doc
+  }
+  // ana: abonament cu plată lunară, activ; bob: un singur plic Poșta Secretă (email cu litere mari: se leagă tot);
+  // fane: abonament integral, un plic încă de trimis.
+  const anaOrder = await order('ana', { customer: ana.id, productLine: 'posta-lunii', variant: 'anual-recurent', subscriptionStatus: 'active' })
+  const bobOrder = await order('bob', { productLine: 'posta-secreta', variant: 'lunar' })
+  const faneOrder = await order('fane', { customer: fane.id, productLine: 'posta-lunii', variant: 'anual-integral' })
+  const envelope = (await payload.create({
+    collection: 'shipments',
+    overrideAccess: true,
+    depth: 0,
+    data: { order: faneOrder.id, edition: '2099-01', sequence: 1, key: `smoke-nl-${stamp}-fane-1`, status: 'pending', carrier: 'posta-romana', deliveryType: 'home' },
+  })) as Shipment
+  shipments.push(envelope.id)
+  const scoped = await refreshCustomerTypes(payload, { orderIds: [anaOrder.id], references: [bobOrder.reference] })
+  check('recalculare doar pentru comenzile date (ana, bob)', scoped === 2 && (await typeOf(fane.id)) === 'none', { scoped })
+  const changed = await refreshCustomerTypes(payload, { paymentIds: [], orderIds: [faneOrder.id] })
+  check('recalculare după comandă (fane)', changed === 1, { changed })
+  check('ana: Abonat (abonament activ)', (await typeOf(ana.id)) === 'abonat')
+  check('bob: Neabonat (un singur plic)', (await typeOf(bob.id)) === 'neabonat')
+  check('fane: Abonat (integral, plic de trimis)', (await typeOf(fane.id)) === 'abonat')
+  check('gelu: Fără comandă plătită', (await typeOf(gelu.id)) === 'none')
+  check('a doua recalculare nu mai schimbă nimic', (await refreshCustomerTypes(payload, { orderIds: [anaOrder.id, bobOrder.id, faneOrder.id] })) === 0)
+  check('filtrul „Abonat”: +2 (ana, fane)', (await countType(['abonat'])) === baseAbonat + 2)
+  check('filtrul „Neabonat”: +1 (bob)', (await countType(['neabonat'])) === baseNeabonat + 1)
+  check('„Neabonat” la Poșta Secretă: +1 (bob)', (await countType(['neabonat'], ['posta-secreta'])) === basePsNeabonat + 1)
+  // Plicul lui fane pleacă: abonamentul integral s-a încheiat.
+  await payload.update({ collection: 'shipments', id: envelope.id, overrideAccess: true, depth: 0, data: { status: 'sent' } })
+  check('filtrul campaniei vede imediat: fane nu mai e Abonat', (await countType(['abonat'])) === baseAbonat + 1)
+  await refreshCustomerTypes(payload)
+  check('după recalcularea zilnică: fane Neabonat', (await typeOf(fane.id)) === 'neabonat')
+  await payload.update({ collection: 'orders', id: anaOrder.id, overrideAccess: true, depth: 0, data: { subscriptionStatus: 'canceled' } })
+  await refreshCustomerTypes(payload, { references: [anaOrder.reference] })
+  check('abonament anulat: ana Neabonat', (await typeOf(ana.id)) === 'neabonat')
+
+  // --- Doar clienții aleși ---
+  const picked = await countRecipients(payload, { mode: 'selected', recipients: [ana.id, dan.id, { ...bob, id: bob.id }] })
+  check('clienți aleși: doar cei abonați (ana, bob; dan e dezabonat)', picked === 2, { picked })
+  check('clienți aleși, listă goală: nimeni', (await countRecipients(payload, { mode: 'selected', recipients: [] })) === 0)
+  check('clienți aleși: filtrele se ignoră', (await countRecipients(payload, { mode: 'selected', recipients: [ana.id], customerTypes: ['client'] })) === 1)
 
   // --- Campania din admin (cu drepturile unui om, nu ale serverului) ---
   const { docs: [admin] } = await payload.find({ collection: 'users', limit: 1, depth: 0, overrideAccess: true })
@@ -122,7 +183,7 @@ try {
     overrideAccess: false,
     depth: 0,
     // Ce ar trimite un formular vechi sau o copie a unei campanii trimise: starea și cifrele se ignoră.
-    data: { subject: `Test newsletter ${stamp}`, brand: 'posta-lunii', preheader: 'Ce e în plic', body, segment: { audience: 'all', region: 'all' }, status: 'sent', sentCount: 99 },
+    data: { subject: `Test newsletter ${stamp}`, brand: 'posta-lunii', preheader: 'Ce e în plic', body, segment: { mode: 'filters', region: 'all' }, status: 'sent', sentCount: 99 },
   })) as Campaign
   campaigns.push(campaign.id)
   check('campanie nouă: ciornă, fără cifre (chiar dacă formularul trimite altceva)', campaign.status === 'draft' && !campaign.sentCount, { status: campaign.status, sent: campaign.sentCount })
@@ -210,7 +271,7 @@ try {
   process.env.EMAIL_TEST_INBOX = 'test@example.org'
   await make('hugo', 'subscribed')
   await make('ion', 'subscribed')
-  const preview = (await payload.create({ collection: 'campaigns', overrideAccess: true, depth: 0, data: { subject: `Test previzualizare ${stamp}`, brand: 'posta-secreta', body, segment: { audience: 'all', region: 'all' }, status: 'draft' } })) as Campaign
+  const preview = (await payload.create({ collection: 'campaigns', overrideAccess: true, depth: 0, data: { subject: `Test previzualizare ${stamp}`, brand: 'posta-secreta', body, segment: { mode: 'filters', region: 'all' }, status: 'draft' } })) as Campaign
   campaigns.push(preview.id)
   const previewStart = await startCampaign(payload, preview.id, 'smoke')
   check('previzualizare: pornită', previewStart.ok, previewStart)
@@ -254,8 +315,10 @@ try {
     await db.execute(sql`DELETE FROM "newsletter_sends" WHERE "campaign_id" IN (${sql.join(campaigns.map((id) => sql`${id}`), sql`, `)})`)
     await payload.delete({ collection: 'campaigns', where: { id: { in: campaigns } }, overrideAccess: true })
   }
+  if (shipments.length) await payload.delete({ collection: 'shipments', where: { id: { in: shipments } }, overrideAccess: true })
+  if (orders.length) await payload.delete({ collection: 'orders', where: { id: { in: orders } }, overrideAccess: true })
   if (customers.length) await payload.delete({ collection: 'customers', where: { id: { in: customers.map((c) => c.id) } }, overrideAccess: true })
-  const left = await rows(sql`SELECT (SELECT count(*) FROM "customers" WHERE "email" LIKE ${`smoke-nl-${stamp}-%`})::int AS "c", (SELECT count(*) FROM "campaigns" WHERE "subject" LIKE ${`%${stamp}%`})::int AS "k"`)
-  console.log(`curățat: ${left[0]?.c ?? '?'} clienți și ${left[0]?.k ?? '?'} campanii de test rămase (trebuie 0)`)
+  const left = await rows(sql`SELECT (SELECT count(*) FROM "customers" WHERE "email" LIKE ${`smoke-nl-${stamp}-%`})::int AS "c", (SELECT count(*) FROM "campaigns" WHERE "subject" LIKE ${`%${stamp}%`})::int AS "k", (SELECT count(*) FROM "orders" WHERE "reference" LIKE ${`SMOKE-NL-${stamp}-%`})::int AS "o"`)
+  console.log(`curățat: ${left[0]?.c ?? '?'} clienți, ${left[0]?.o ?? '?'} comenzi și ${left[0]?.k ?? '?'} campanii de test rămase (trebuie 0)`)
 }
 process.exit()

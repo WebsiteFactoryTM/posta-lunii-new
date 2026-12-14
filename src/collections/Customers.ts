@@ -1,6 +1,7 @@
 import type { CollectionConfig, FieldHook } from 'payload'
 
 import { isStaff, staffOnly } from '@/lib/access'
+import { CUSTOMER_TYPES } from '@/lib/customer-type'
 
 /** Câmpuri doar pentru server: nu se citesc și nu se scriu din admin sau din API. */
 const SERVER_ONLY = { read: () => false, create: () => false, update: () => false }
@@ -34,7 +35,7 @@ export const Customers: CollectionConfig = {
   admin: {
     useAsTitle: 'email',
     group: 'Comenzi',
-    defaultColumns: ['email', 'name', 'phone', 'country', 'createdAt'],
+    defaultColumns: ['email', 'name', 'customerType', 'phone', 'country', 'createdAt'],
     listSearchableFields: ['email', 'name', 'phone'],
   },
   defaultSort: '-createdAt',
@@ -53,6 +54,23 @@ export const Customers: CollectionConfig = {
     ],
   },
   fields: [
+    {
+      // Se calculează din comenzi (`lib/customer-type.ts`): la fiecare plată sau schimbare
+      // de abonament (webhook-ul Stripe), la expedierea plicurilor și zilnic (cron).
+      name: 'customerType',
+      type: 'select',
+      label: 'Tipul clientului',
+      defaultValue: 'none',
+      index: true,
+      access: { create: () => false, update: () => false },
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        description:
+          'Se calculează singur din comenzi. Abonat: abonament de 12 luni în curs. Neabonat: a cumpărat un plic sau abonamentul s-a încheiat. Client: doar cumpărături din magazin.',
+      },
+      options: Object.entries(CUSTOMER_TYPES).map(([value, label]) => ({ label, value })),
+    },
     {
       type: 'row',
       fields: [

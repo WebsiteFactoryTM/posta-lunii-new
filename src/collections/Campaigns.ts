@@ -17,6 +17,7 @@ import {
 import { APIError, type CollectionConfig } from 'payload'
 
 import { staffOnly } from '@/lib/access'
+import { CAMPAIGN_CUSTOMER_TYPES, CUSTOMER_TYPES } from '@/lib/customer-type'
 
 /** Ce nu se mai schimbă după ce campania a început să plece. */
 const CONTENT_FIELDS = ['subject', 'preheader', 'brand', 'body', 'segment'] as const
@@ -172,12 +173,38 @@ export const Campaigns: CollectionConfig = {
       type: 'group',
       label: 'Cui trimitem',
       admin: {
-        description:
-          'Doar clienților abonați la noutăți. Un filtru gol înseamnă „toți”. Filtrele se combină: clientul trebuie să aibă o comandă plătită care le îndeplinește pe toate.',
+        description: 'Doar clienților abonați la noutăți: cei dezabonați nu primesc campania, nici dacă sunt aleși.',
       },
       fields: [
         {
+          name: 'mode',
+          type: 'radio',
+          label: 'Destinatarii',
+          defaultValue: 'filters',
+          required: true,
+          admin: { layout: 'horizontal' },
+          options: [
+            { label: 'După filtre', value: 'filters' },
+            { label: 'Doar clienții aleși', value: 'selected' },
+          ],
+        },
+        {
+          name: 'recipients',
+          type: 'relationship',
+          relationTo: 'customers',
+          hasMany: true,
+          label: 'Clienții aleși',
+          // Doar abonații la noutăți se pot alege; la pornire se verifică din nou.
+          filterOptions: { 'newsletter.status': { equals: 'subscribed' } },
+          admin: {
+            allowCreate: false,
+            condition: (_, siblingData) => siblingData?.mode === 'selected',
+            description: 'Caută după email. Apar doar clienții abonați la noutăți.',
+          },
+        },
+        {
           type: 'row',
+          admin: { condition: (_, siblingData) => siblingData?.mode !== 'selected' },
           fields: [
             {
               name: 'lines',
@@ -191,22 +218,21 @@ export const Campaigns: CollectionConfig = {
               ],
             },
             {
-              name: 'audience',
+              name: 'customerTypes',
               type: 'select',
-              label: 'Clienții',
-              defaultValue: 'all',
-              required: true,
-              admin: { width: '50%' },
-              options: [
-                { label: 'Toți', value: 'all' },
-                { label: 'Care primesc plicuri acum', value: 'active' },
-                { label: 'Foști clienți (nu mai primesc plicuri)', value: 'former' },
-              ],
+              label: 'Tipul clientului',
+              hasMany: true,
+              admin: {
+                width: '50%',
+                description: 'Gol = toți. Abonat = abonament de 12 luni în curs; Neabonat = un plic sau abonament încheiat. Cu un produs ales, socotit pe acel produs.',
+              },
+              options: CAMPAIGN_CUSTOMER_TYPES.map((value) => ({ label: CUSTOMER_TYPES[value], value })),
             },
           ],
         },
         {
           type: 'row',
+          admin: { condition: (_, siblingData) => siblingData?.mode !== 'selected' },
           fields: [
             {
               name: 'variants',
@@ -238,6 +264,7 @@ export const Campaigns: CollectionConfig = {
         },
         {
           type: 'row',
+          admin: { condition: (_, siblingData) => siblingData?.mode !== 'selected' },
           fields: [
             {
               name: 'deliveryMethods',

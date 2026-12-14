@@ -3,6 +3,7 @@ import type { Payload } from 'payload'
 
 import type { Campaign } from '@/payload-types'
 
+import { customerTypeCondition, isCustomerType, paidOrdersOf } from './customer-type'
 import { emailTestMode } from './email-test-mode'
 import { newsletterMessage, renderNewsletterBody, toTestInbox, type NewsletterContent, type NewsletterMessage } from './newsletter-email'
 import { notifyAdmin } from './notify'
@@ -47,26 +48,27 @@ const list = (values: readonly string[]) => sql.join(values.map((v) => sql`${v}`
 
 export type Segment = Partial<NonNullable<Campaign['segment']>>
 
-/** O comandă „în curs”: abonament lunar care merge sau plicuri încă de trimis / pe drum. */
-const RUNNING = sql`(
-  o."subscription_status" IN ('active', 'past_due', 'canceling')
-  OR EXISTS (SELECT 1 FROM "shipments" s WHERE s."order_id" = o."id" AND s."status" IN ('pending', 'awb-issued'))
-)`
-
-/** Comenzile plătite ale clientului `c` (legate de el sau cu emailul lui), cu filtrele date. */
-function paidOrdersOf(filters: Sql[]) {
-  return sql`SELECT 1 FROM "orders" o
-    WHERE (o."customer_id" = c."id" OR lower(o."email") = c."email")
-      AND o."payment_status" = 'paid'
-      ${sql.join(filters.map((f) => sql`AND ${f}`), sql` `)}`
+/** Id-urile clienților aleși (câmpul de relație vine ca id sau ca document, după `depth`). */
+export function recipientIds(recipients: Segment['recipients']): number[] {
+  const ids = (recipients ?? []).map((r) => (typeof r === 'object' && r !== null ? r.id : r))
+  return [...new Set(ids.filter((id): id is number => Number.isInteger(id) && id > 0))]
 }
 
 /**
- * Condiția SQL pentru clientul `c`: abonat la newsletter și, dacă segmentul
- * are filtre, cu o comandă plătită care le îndeplinește pe toate.
- * „Foști clienți” = au o astfel de comandă, dar nicio comandă în curs pe același produs.
+ * Condiția SQL pentru clientul `c`: abonat la newsletter și apoi, după modul ales:
+ *
+ * - **Doar clienții aleși**: unul dintre ei (cei dezabonați între timp se sar).
+ * - **După filtre**: o comandă plătită care îndeplinește toate filtrele și, dacă
+ *   e ales, tipul clientului (Abonat / Neabonat / Client, vezi `lib/customer-type.ts`),
+ *   socotit pe produsul ales. Mai multe tipuri = oricare dintre ele.
  */
 export function segmentCondition(segment: Segment | null | undefined): Sql {
+  const subscribed = sql`c."newsletter_status" = 'subscribed'`
+  if (segment?.mode === 'selected') {
+    const ids = recipientIds(segment.recipients)
+    return ids.length ? sql`${subscribed} AND c."id" IN (${list(ids.map(String))})` : sql`FALSE`
+  }
+
   const lineFilter = segment?.lines?.length ? [sql`coalesce(o."product_line"::text, 'posta-lunii') IN (${list(segment.lines)})`] : []
   const filters: Sql[] = [...lineFilter]
   if (segment?.variants?.length) filters.push(sql`o."variant"::text IN (${list(segment.variants)})`)
@@ -75,13 +77,10 @@ export function segmentCondition(segment: Segment | null | undefined): Sql {
   if (segment?.region === 'ro') filters.push(sql`coalesce(o."delivery_country", 'RO') = 'RO'`)
   if (segment?.region === 'abroad') filters.push(sql`coalesce(o."delivery_country", 'RO') <> 'RO'`)
 
-  const conditions: Sql[] = [sql`c."newsletter_status" = 'subscribed'`]
-  const audience = segment?.audience ?? 'all'
-  if (audience === 'active') conditions.push(sql`EXISTS (${paidOrdersOf([...filters, RUNNING])})`)
-  else if (audience === 'former') {
-    conditions.push(sql`EXISTS (${paidOrdersOf(filters)})`)
-    conditions.push(sql`NOT EXISTS (${paidOrdersOf([...lineFilter, RUNNING])})`)
-  } else if (filters.length) conditions.push(sql`EXISTS (${paidOrdersOf(filters)})`)
+  const conditions: Sql[] = [subscribed]
+  const types = (segment?.customerTypes ?? []).filter(isCustomerType)
+  if (types.length) conditions.push(sql`(${sql.join(types.map((type) => customerTypeCondition(type, filters, lineFilter)), sql` OR `)})`)
+  else if (filters.length) conditions.push(sql`EXISTS (${paidOrdersOf(filters)})`)
   return sql.join(conditions, sql` AND `)
 }
 
@@ -198,7 +197,7 @@ export async function startCampaign(payload: Payload, id: number, startedBy: str
   const total = Number(result?.total ?? 0)
   if (!total) {
     await exec(payload, sql`UPDATE "campaigns" SET "status" = 'draft', "started_at" = NULL, "started_by" = NULL WHERE "id" = ${id} AND "status" = 'sending'`)
-    return { ok: false, error: 'Niciun client abonat la noutăți nu se potrivește filtrelor.' }
+    return { ok: false, error: 'Niciun destinatar: niciun client abonat la noutăți nu se potrivește alegerii.' }
   }
   await saveCounts(payload, id)
   payload.logger.info(`[posta-lunii] newsletter: campania ${id} pornită de ${startedBy}, ${total} destinatari`)

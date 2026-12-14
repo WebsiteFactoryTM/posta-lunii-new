@@ -165,7 +165,7 @@ export function CampaignPanel() {
               disabled={busy}
               onClick={async () => {
                 const n = await count()
-                if (n !== null) setMessage({ text: `${plural(n, 'client abonat se potrivește', 'clienți abonați se potrivesc')} filtrelor salvate.`, tone: 'ok' })
+                if (n !== null) setMessage({ text: `${plural(n, 'client abonat la noutăți', 'clienți abonați la noutăți')}, după destinatarii salvați.`, tone: 'ok' })
               }}
             >
               Câți destinatari?
@@ -190,7 +190,7 @@ export function CampaignPanel() {
               disabled={busy}
               onClick={async () => {
                 const n = await count()
-                if (n === 0) setMessage({ text: 'Niciun client abonat nu se potrivește filtrelor.', tone: 'warn' })
+                if (n === 0) setMessage({ text: 'Niciun client abonat la noutăți, după destinatarii salvați.', tone: 'warn' })
                 else if (n !== null) setConfirm(n)
               }}
             >
@@ -200,7 +200,7 @@ export function CampaignPanel() {
         ) : (
           <div style={{ display: 'grid', gap: 8 }}>
             <span className="pl-adm__notice">
-              Trimiți campania la {plural(confirm, 'client', 'clienți')}. După pornire, textul și filtrele nu se mai pot schimba. Ai trimis o probă și ai
+              Trimiți campania la {plural(confirm, 'client', 'clienți')}. După pornire, textul și destinatarii nu se mai pot schimba. Ai trimis o probă și ai
               verificat-o?
             </span>
             <span className="pl-adm__actions">

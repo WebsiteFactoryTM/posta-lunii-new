@@ -25,6 +25,7 @@ import { join } from 'node:path'
 import { getPayload, type Where } from 'payload'
 import config from '@payload-config'
 
+import { refreshCustomerTypes } from '@/lib/customer-type'
 import { editionOf, firstEditionFor, isEdition } from '@/lib/editions'
 import {
   defaultLastSent,
@@ -261,4 +262,6 @@ console.log(
   `\n${apply ? 'Scris' : 'De scris'}: ${totals.ordersCreated} comenzi noi, ${apply ? `${totals.orders} comenzi completate, ` : ''}${totals.payments} plăți, ${totals.refunds} rambursări, plicuri: ${totals.sent} expediate, ${totals.pending} de expediat, ${totals.canceled} anulate.`,
 )
 for (const warning of warnings) console.log(`ATENȚIE ${warning}`)
+// Tipul clienților (Abonat / Neabonat) după comenzile și plicurile importate.
+if (apply) console.log(`Tipul clientului actualizat la ${await refreshCustomerTypes(payload)} clienți.`)
 process.exit(0)

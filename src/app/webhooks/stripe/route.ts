@@ -3,6 +3,7 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 import type Stripe from 'stripe'
 
+import { refreshCustomerTypesSafely, type CustomerTypeScope } from '@/lib/customer-type'
 import { issueInvoiceSafely } from '@/lib/invoicing'
 import { sendPurchaseToMeta } from '@/lib/meta-capi'
 import { recordOrder, recordSiteOrder } from '@/lib/orders'
@@ -60,6 +61,18 @@ function invoiceAfterResponse(paymentId: unknown) {
   })
 }
 
+/**
+ * Tipul clienților comenzii (Abonat / Neabonat, `lib/customer-type.ts`), după răspuns:
+ * o plată, un abonament anulat sau încheiat, o rambursare îl pot schimba.
+ */
+function customerTypesAfterResponse(scope: CustomerTypeScope) {
+  after(async () => {
+    const payload = await getPayload({ config })
+    const changed = await refreshCustomerTypesSafely(payload, scope)
+    if (changed) console.info(`[posta-lunii] tipul clientului actualizat (${changed}): ${JSON.stringify(scope)}`)
+  })
+}
+
 export async function POST(request: Request) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET
   if (!secret) {
@@ -78,6 +91,10 @@ export async function POST(request: Request) {
       const result = await lifecycle(event.data.object)
       console.info(`[posta-lunii] ${event.type} ${event.id}: ${JSON.stringify(result)}`)
       invoiceAfterResponse(result.paymentId)
+      customerTypesAfterResponse({
+        references: typeof result.order === 'string' ? [result.order] : [],
+        paymentIds: typeof result.payment === 'number' ? [result.payment] : [],
+      })
       return json({ received: true, ...result })
     } catch (error) {
       console.error(`[posta-lunii] ${event.type} ${event.id} nu a putut fi procesat`, error)
@@ -110,6 +127,7 @@ export async function POST(request: Request) {
     const recorded = site ?? (await recordOrder(session, info))
     order = recorded
     invoiceAfterResponse(recorded.records?.payment?.id)
+    customerTypesAfterResponse({ orderIds: [recorded.id] })
   } catch (error) {
     console.error(`[posta-lunii] comanda pentru ${session.id} nu a putut fi înregistrată`, error)
     return json({ error: 'order failed' }, 500)

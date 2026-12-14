@@ -7,6 +7,7 @@ import type { Shipment } from '@/payload-types'
 import { isStaff } from './access'
 import { awbBlocked, cancelShipmentAwb, issueShipmentAwb, recordExistingAwb, resetStuckAwb, shipmentLabel } from './awb'
 import { countryName } from './countries'
+import { refreshCustomerTypesSafely } from './customer-type'
 import { addMonths, isEdition, type Edition } from './editions'
 import { downloadLabel, samedayDryRun } from './sameday'
 
@@ -286,6 +287,8 @@ const awbAction = (action: (req: PayloadRequest, id: number) => Promise<Awaited<
     if (!id) return json({ error: 'Expediție inexistentă.' }, 400)
     try {
       const outcome = await action(req, id)
+      // Un AWB emis pe ultimul plic al unui abonament integral îl încheie (sau, anulat, îl redeschide).
+      if (outcome.ok) await refreshCustomerTypesSafely(req.payload, { shipmentIds: [id] })
       return json(outcome, outcome.ok ? 200 : 422)
     } catch (error) {
       req.payload.logger.error({ err: error }, `[posta-lunii] AWB, expediția ${id}`)
@@ -362,6 +365,8 @@ export const shipmentEndpoints = [
         depth: 0,
         req,
       })
+      // Ultimul plic al unui abonament integral a plecat: clientul devine „Neabonat”.
+      if (result.docs.length) await refreshCustomerTypesSafely(req.payload, { orderIds: result.docs.map((s) => (typeof s.order === 'object' ? s.order.id : s.order)) })
       return json({ ok: true, updated: result.docs.length, errors: result.errors.length })
     }),
   },
