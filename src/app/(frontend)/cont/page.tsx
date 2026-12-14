@@ -4,13 +4,14 @@ import { redirect } from 'next/navigation'
 import { getPayload } from 'payload'
 import config from '@payload-config'
 
+import { ActionForm } from '@/components/account/ActionForm'
 import { LoginForm } from '@/components/account/LoginForm'
 import { OrderCard } from '@/components/account/OrderCard'
 import { loadAccount } from '@/lib/account'
 import { currentCustomer } from '@/lib/account-session'
 import { cleanEmail, isEmail, normalizeCode, safeNextPath } from '@/lib/account-token'
 import { COMPANY } from '@/lib/legal'
-import type { LoginState } from './actions'
+import { newsletterAction, type LoginState } from './actions'
 
 export const metadata: Metadata = { title: 'Contul meu' }
 
@@ -93,6 +94,8 @@ export default async function AccountPage({ searchParams }: Props) {
   // Confirmarea apare în cardul comenzii (pagina sare la el); fără comandă, sus.
   const flashFor = orders.some((order) => order.reference === one(params.comanda)) ? one(params.comanda) : null
   const firstName = customer.name?.trim().split(/\s+/)[0]
+  const subscribed = customer.newsletter?.status === 'subscribed'
+  const newsFlash = one(params.ok) === 'noutati-da' ? 'Gata, primești noutățile noastre.' : one(params.ok) === 'noutati-nu' ? 'Gata, nu mai primești noutăți.' : null
 
   return (
     <div className="pl-wrap pl-acc-wrap">
@@ -124,6 +127,28 @@ export default async function AccountPage({ searchParams }: Props) {
           </Link>
         </div>
       )}
+
+      <section className="pl-acc-news" id="noutati" aria-labelledby="noutati-titlu">
+        <h2 id="noutati-titlu">Noutăți pe email</h2>
+        {newsFlash ? (
+          <p className="pl-acc-flash" role="status">
+            <b>{newsFlash}</b>
+          </p>
+        ) : null}
+        <p>
+          {subscribed
+            ? 'Primești pe email noutăți despre ediții și oferte. Te poți dezabona oricând.'
+            : 'Nu primești noutăți pe email. Dacă vrei să afli primul despre edițiile noi și oferte, abonează-te.'}{' '}
+          Emailurile despre comenzile tale vin oricum.
+        </p>
+        <ActionForm
+          action={newsletterAction.bind(null, !subscribed)}
+          label={subscribed ? 'Nu mai vreau noutăți' : 'Vreau să primesc noutăți'}
+          pendingLabel="Se salvează…"
+          tone={subscribed ? 'ghost' : 'gold'}
+          small
+        />
+      </section>
     </div>
   )
 }

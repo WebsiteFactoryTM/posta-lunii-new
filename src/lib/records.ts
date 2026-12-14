@@ -1,9 +1,10 @@
-import { randomBytes } from 'crypto'
 import type { Payload, PayloadRequest } from 'payload'
 
 import type { Customer, Order, Payment, Shipment } from '@/payload-types'
 
 import { editionOf, firstEditionFor } from './editions'
+import { newUnsubscribeToken, paidOrderTransition, statusAfterPaidOrder, type CheckoutNewsletterChoice } from './newsletter'
+import { ensureUnsubscribeToken, writeNewsletterStatus } from './newsletter-status'
 
 /**
  * Înregistrările din jurul unei comenzi — clientul, plățile, plicurile — create
@@ -49,11 +50,16 @@ export type CustomerInput = {
   phone?: string | null
   country?: string | null
   stripeCustomerId?: string | null
+  /** Alegerea de pe `/comanda` (F6). Fără ea (Payment Links, import, cont): regula clienților existenți (abonat). */
+  newsletter?: CheckoutNewsletterChoice | null
 }
 
 /**
  * Clientul cu acest email: îl creează dacă lipsește și completează ce nu are
- * (nume, telefon, clientul Stripe). Nu suprascrie date existente.
+ * (nume, telefon, clientul Stripe). Nu suprascrie date existente. Starea
+ * newsletterului se schimbă doar după regulile din `paidOrderTransition`,
+ * verificate la scriere (`writeNewsletterStatus`). Toți apelanții vin dintr-o
+ * comandă plătită (webhook, `/comanda`, import, primul acces în cont).
  */
 export async function upsertCustomer(payload: Payload, input: CustomerInput): Promise<Customer> {
   const email = input.email.trim().toLowerCase()
@@ -64,9 +70,13 @@ export async function upsertCustomer(payload: Payload, input: CustomerInput): Pr
     if (!existing.name && input.name) patch.name = input.name
     if (!existing.phone && input.phone) patch.phone = input.phone
     if (!existing.stripeCustomerId && input.stripeCustomerId) patch.stripeCustomerId = input.stripeCustomerId
-    if (!existing.newsletter?.unsubscribeToken) patch.newsletter = { ...existing.newsletter, unsubscribeToken: newToken() }
-    if (!Object.keys(patch).length) return existing
-    return payload.update({ collection: 'customers', id: existing.id, data: patch, overrideAccess: true, depth: 0 })
+    // Newsletterul întâi, în SQL (condiționat de starea din baza de date, nu de copia citită mai sus);
+    // `payload.update` de mai jos citește din nou clientul, deci nu scrie peste el.
+    const changed = await writeNewsletterStatus(payload, existing.id, paidOrderTransition(input.newsletter))
+    if (!existing.newsletter?.unsubscribeToken) await ensureUnsubscribeToken(payload, existing.id)
+    if (Object.keys(patch).length) return payload.update({ collection: 'customers', id: existing.id, data: patch, overrideAccess: true, depth: 0 })
+    if (changed || !existing.newsletter?.unsubscribeToken) return (await payload.findByID({ collection: 'customers', id: existing.id, depth: 0, overrideAccess: true })) as Customer
+    return existing
   }
 
   const { doc } = await createOnce(
@@ -81,15 +91,13 @@ export async function upsertCustomer(payload: Payload, input: CustomerInput): Pr
           phone: input.phone || undefined,
           country: input.country || 'RO',
           stripeCustomerId: input.stripeCustomerId || undefined,
-          newsletter: { status: 'subscribed', unsubscribeToken: newToken() },
+          newsletter: { status: 'none', ...statusAfterPaidOrder('none', input.newsletter), unsubscribeToken: newUnsubscribeToken() },
         },
       }),
     () => findOne<Customer>(payload, 'customers', 'email', email),
   )
   return doc
 }
-
-const newToken = () => randomBytes(24).toString('base64url')
 
 // ---------------------------------------------------------------------------
 // Plăți

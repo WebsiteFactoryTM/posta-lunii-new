@@ -6,6 +6,8 @@ import * as migration_20261213_174530_coupons from './20261213_174530_coupons';
 import * as migration_20261213_181803_payments_invoice_flags from './20261213_181803_payments_invoice_flags';
 import * as migration_20261213_190037_audit_fixes from './20261213_190037_audit_fixes';
 import * as migration_20261214_072837_account_login from './20261214_072837_account_login';
+import * as migration_20261214_134710_newsletter from './20261214_134710_newsletter';
+import * as migration_20261214_143347_newsletter_existing from './20261214_143347_newsletter_existing';
 
 export const migrations = [
   {
@@ -46,6 +48,16 @@ export const migrations = [
   {
     up: migration_20261214_072837_account_login.up,
     down: migration_20261214_072837_account_login.down,
-    name: '20261214_072837_account_login'
+    name: '20261214_072837_account_login',
+  },
+  {
+    up: migration_20261214_134710_newsletter.up,
+    down: migration_20261214_134710_newsletter.down,
+    name: '20261214_134710_newsletter',
+  },
+  {
+    up: migration_20261214_143347_newsletter_existing.up,
+    down: migration_20261214_143347_newsletter_existing.down,
+    name: '20261214_143347_newsletter_existing'
   },
 ];

@@ -18,7 +18,7 @@ export const ADMIN_EMAIL = process.env.ADMIN_EMAIL || COMPANY.email
 
 export type Email = { subject: string; html: string; text: string }
 
-const C = {
+export const C = {
   paper: '#f6f0e4',
   card: '#fbf7ee',
   line: '#dccbae',
@@ -32,8 +32,8 @@ const C = {
 export const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
-const SERIF = "Georgia, 'Times New Roman', serif"
-const SANS = "'Helvetica Neue', Arial, sans-serif"
+export const SERIF = "Georgia, 'Times New Roman', serif"
+export const SANS = "'Helvetica Neue', Arial, sans-serif"
 
 const p = (html: string) =>
   `<p style="margin:0 0 16px;font:16px/1.6 ${SANS};color:${C.ink}">${html}</p>`
@@ -63,7 +63,7 @@ const button = (href: string, label: string, colors: { bg: string; fg: string } 
   `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td style="background:${colors.bg};border-radius:999px"><a href="${href}" style="display:inline-block;padding:12px 24px;font:600 15px ${SANS};color:${colors.fg};text-decoration:none">${escapeHtml(label)}</a></td></tr></table>`
 
 /** Antetul și nota din subsol diferă între Poșta Lunii și Poșta Secretă; restul cadrului e comun. */
-const BRANDS = {
+export const BRANDS = {
   'posta-lunii': {
     href: '/',
     mark: '☾ Poșta Lunii',
@@ -73,17 +73,25 @@ const BRANDS = {
   'posta-secreta': { href: '/posta-secreta', mark: '✉ Poșta Secretă', color: '#566848', note: '' },
 } as const
 
-/** Cadrul comun: antet cu numele, cardul cu conținut, subsol cu datele firmei. */
-function layout({
+/**
+ * Cadrul comun: antet cu numele, cardul cu conținut, subsol cu datele firmei.
+ * Newsletterul (F6) pune titlul în conținut (`showTitle: false`) și adaugă în
+ * subsol de ce primește clientul emailul și linkul de dezabonare (`footerNote`).
+ */
+export function layout({
   title,
   preheader,
   body,
   brand = 'posta-lunii',
+  showTitle = true,
+  footerNote = '',
 }: {
   title: string
   preheader: string
   body: string
   brand?: keyof typeof BRANDS
+  showTitle?: boolean
+  footerNote?: string
 }) {
   const b = BRANDS[brand]
   return `<!doctype html>
@@ -96,10 +104,11 @@ function layout({
       <a href="${absoluteUrl(b.href)}" style="font:italic 600 26px ${SERIF};color:${b.color};text-decoration:none">${b.mark}</a>
     </td></tr>
     <tr><td style="background:${C.card};border:1px solid ${C.line};border-radius:16px;padding:32px 28px">
-      <h1 style="margin:0 0 20px;font:600 24px/1.25 ${SERIF};color:${b.color}">${escapeHtml(title)}</h1>
+      ${showTitle ? `<h1 style="margin:0 0 20px;font:600 24px/1.25 ${SERIF};color:${b.color}">${escapeHtml(title)}</h1>` : ''}
       ${body}
     </td></tr>
     <tr><td style="padding:24px 8px 0;text-align:center;font:12px/1.6 ${SANS};color:${C.muted}">
+      ${footerNote}
       ${b.note}
       ${escapeHtml(COMPANY.name)} · CUI ${COMPANY.cui} · ${escapeHtml(COMPANY.address)}<br>
       <a href="mailto:${COMPANY.email}" style="color:${C.moonInk}">${COMPANY.email}</a> ·
@@ -111,7 +120,7 @@ function layout({
 </body></html>`
 }
 
-const TEXT_FOOTER = `\n\n—\nPoșta Lunii · ${COMPANY.name} · CUI ${COMPANY.cui}\n${COMPANY.address}\n${COMPANY.email}`
+export const TEXT_FOOTER = `\n\n—\nPoșta Lunii · ${COMPANY.name} · CUI ${COMPANY.cui}\n${COMPANY.address}\n${COMPANY.email}`
 
 const formatMoney = (value: number, currency: string) =>
   new Intl.NumberFormat('ro-RO', { style: 'currency', currency, maximumFractionDigits: 2 }).format(value)

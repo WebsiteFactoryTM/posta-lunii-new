@@ -24,6 +24,8 @@ export type CheckoutInput = {
   lockerId: number | null
   coupon: string
   terms: boolean
+  /** „Nu vreau să primesc noutăți pe email” (F6): refuzul de la comandă, cerut de art. 12 alin. (2) din Legea nr. 506/2004. */
+  newsletterOptOut: boolean
 }
 
 export type CheckoutField = keyof CheckoutInput
@@ -63,6 +65,7 @@ export const EMPTY_CHECKOUT: Omit<CheckoutInput, 'line' | 'variant'> = {
   lockerId: null,
   coupon: '',
   terms: false,
+  newsletterOptOut: false,
 }
 
 const text = (value: FormDataEntryValue | null | undefined, max = 200) => (typeof value === 'string' ? value.trim().slice(0, max) : '')
@@ -89,6 +92,7 @@ export function parseCheckoutForm(form: FormData): CheckoutInput {
     lockerId: Number.isInteger(lockerId) && lockerId > 0 ? lockerId : null,
     coupon: text(form.get('coupon'), 40).toUpperCase(),
     terms: form.get('terms') === 'on' || form.get('terms') === 'true',
+    newsletterOptOut: form.get('newsletterOptOut') === 'on' || form.get('newsletterOptOut') === 'true',
   }
 }
 

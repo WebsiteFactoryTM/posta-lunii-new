@@ -536,7 +536,19 @@ export function CheckoutForm({ initialLine, initialVariant, firstEditionLabel, c
               </p>
             ) : null}
           </div>
-          <p className="pl-co__fine">Îți vom trimite pe email noutăți despre ediții și oferte; te poți dezabona oricând, din orice email.</p>
+          <div className="pl-co__optout">
+            <p className="pl-co__fine">Îți vom trimite pe email noutăți despre ediții și oferte; te poți dezabona oricând, din orice email.</p>
+            <label className="pl-co__optout-label" htmlFor={`${id}-newsletter`}>
+              <input
+                id={`${id}-newsletter`}
+                type="checkbox"
+                name="newsletterOptOut"
+                checked={values.newsletterOptOut}
+                onChange={(e) => set('newsletterOptOut', e.target.checked)}
+              />
+              <span>Nu vreau să primesc noutăți pe email.</span>
+            </label>
+          </div>
 
           {state.status === 'error' ? (
             <p className="pl-co__alert" role="alert">

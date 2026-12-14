@@ -292,6 +292,18 @@ export const Orders: CollectionConfig = {
         // Cine a „luat” trimiterea emailurilor comenzii (o singură dată, vezi `claimOrderEmails`).
         { name: 'emailsClaimedAt', type: 'date', admin: { hidden: true } },
         {
+          // Alegerea de pe `/comanda` (F6); se aplică pe client la plată (`upsertCustomer`).
+          // Goală la comenzile din Payment Links și din import: acolo nu s-a întrebat nimic.
+          name: 'newsletter',
+          type: 'select',
+          label: 'Noutăți pe email (alegerea de la comandă)',
+          admin: { readOnly: true },
+          options: [
+            { label: 'Acceptate (nu a bifat „Nu vreau”)', value: 'accepted' },
+            { label: 'Refuzate', value: 'declined' },
+          ],
+        },
+        {
           name: 'meta',
           type: 'group',
           label: 'Meta (Pixel / Conversions API)',

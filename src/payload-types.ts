@@ -72,6 +72,8 @@ export interface Config {
     shipments: Shipment;
     customers: Customer;
     coupons: Coupon;
+    campaigns: Campaign;
+    'newsletter-sends': NewsletterSend;
     withdrawals: Withdrawal;
     'pickup-points': PickupPoint;
     users: User;
@@ -88,6 +90,8 @@ export interface Config {
     shipments: ShipmentsSelect<false> | ShipmentsSelect<true>;
     customers: CustomersSelect<false> | CustomersSelect<true>;
     coupons: CouponsSelect<false> | CouponsSelect<true>;
+    campaigns: CampaignsSelect<false> | CampaignsSelect<true>;
+    'newsletter-sends': NewsletterSendsSelect<false> | NewsletterSendsSelect<true>;
     withdrawals: WithdrawalsSelect<false> | WithdrawalsSelect<true>;
     'pickup-points': PickupPointsSelect<false> | PickupPointsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
@@ -205,6 +209,7 @@ export interface Order {
   customerEmailSent?: boolean | null;
   adminEmailSent?: boolean | null;
   emailsClaimedAt?: string | null;
+  newsletter?: ('accepted' | 'declined') | null;
   meta?: {
     marketingConsent?: boolean | null;
     fbp?: string | null;
@@ -224,8 +229,13 @@ export interface Customer {
   phone?: string | null;
   country?: string | null;
   stripeCustomerId?: string | null;
+  /**
+   * Abonează de mână doar clienții care au cerut-o (de exemplu pe email). Dezabonarea nu oprește emailurile despre comenzi și facturi.
+   */
   newsletter?: {
-    status?: ('subscribed' | 'unsubscribed') | null;
+    status?: ('subscribed' | 'unsubscribed' | 'none') | null;
+    source?: ('checkout' | 'existing' | 'account' | 'admin') | null;
+    subscribedAt?: string | null;
     unsubscribedAt?: string | null;
     unsubscribeToken?: string | null;
   };
@@ -391,6 +401,88 @@ export interface Coupon {
   createdAt: string;
 }
 /**
+ * Emailurile cu noutăți către clienții abonați. Scrie campania, salveaz-o, trimite-ți o probă, apoi trimite-o.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "campaigns".
+ */
+export interface Campaign {
+  id: number;
+  subject: string;
+  /**
+   * Antetul și culorile emailului.
+   */
+  brand: 'posta-lunii' | 'posta-secreta';
+  /**
+   * Rândul gri care apare după subiect în lista de emailuri (cam 90 de caractere). Opțional.
+   */
+  preheader?: string | null;
+  /**
+   * Paragrafe, titluri, liste, citate și linkuri. Fără imagini deocamdată. Subsolul cu datele firmei și linkul de dezabonare se pun singure.
+   */
+  body: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  };
+  /**
+   * Doar clienților abonați la noutăți. Un filtru gol înseamnă „toți”. Filtrele se combină: clientul trebuie să aibă o comandă plătită care le îndeplinește pe toate.
+   */
+  segment: {
+    lines?: ('posta-lunii' | 'posta-secreta')[] | null;
+    audience: 'all' | 'active' | 'former';
+    variants?: ('lunar' | 'anual-recurent' | 'anual-integral')[] | null;
+    subscriptionStatuses?: ('active' | 'past_due' | 'canceling' | 'canceled' | 'completed')[] | null;
+    deliveryMethods?: ('posta-romana' | 'sameday-home' | 'sameday-easybox' | 'posta-international')[] | null;
+    region: 'all' | 'ro' | 'abroad';
+  };
+  status: 'draft' | 'sending' | 'paused' | 'sent';
+  totalCount?: number | null;
+  sentCount?: number | null;
+  failedCount?: number | null;
+  skippedCount?: number | null;
+  dryRun?: boolean | null;
+  startedAt?: string | null;
+  startedBy?: string | null;
+  finishedAt?: string | null;
+  testSentAt?: string | null;
+  testSentTo?: string | null;
+  lastError?: string | null;
+  leaseUntil?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Cui a plecat fiecare campanie. Se completează singur la trimitere.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "newsletter-sends".
+ */
+export interface NewsletterSend {
+  id: number;
+  campaign: number | Campaign;
+  customer: number | Customer;
+  email: string;
+  status: 'pending' | 'sending' | 'sent' | 'failed' | 'skipped';
+  sentAt?: string | null;
+  resendId?: string | null;
+  error?: string | null;
+  batch?: string | null;
+  claimedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Declarații trimise prin funcția „Retrage-te din contract aici”. Rambursarea se face în cel mult 14 zile de la primire.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -532,6 +624,14 @@ export interface PayloadLockedDocument {
         value: number | Coupon;
       } | null)
     | ({
+        relationTo: 'campaigns';
+        value: number | Campaign;
+      } | null)
+    | ({
+        relationTo: 'newsletter-sends';
+        value: number | NewsletterSend;
+      } | null)
+    | ({
         relationTo: 'withdrawals';
         value: number | Withdrawal;
       } | null)
@@ -648,6 +748,7 @@ export interface OrdersSelect<T extends boolean = true> {
   customerEmailSent?: T;
   adminEmailSent?: T;
   emailsClaimedAt?: T;
+  newsletter?: T;
   meta?:
     | T
     | {
@@ -739,6 +840,8 @@ export interface CustomersSelect<T extends boolean = true> {
     | T
     | {
         status?: T;
+        source?: T;
+        subscribedAt?: T;
         unsubscribedAt?: T;
         unsubscribeToken?: T;
       };
@@ -780,6 +883,58 @@ export interface CouponsSelect<T extends boolean = true> {
   stripeCouponId?: T;
   stripePromotionCodeId?: T;
   livemode?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "campaigns_select".
+ */
+export interface CampaignsSelect<T extends boolean = true> {
+  subject?: T;
+  brand?: T;
+  preheader?: T;
+  body?: T;
+  segment?:
+    | T
+    | {
+        lines?: T;
+        audience?: T;
+        variants?: T;
+        subscriptionStatuses?: T;
+        deliveryMethods?: T;
+        region?: T;
+      };
+  status?: T;
+  totalCount?: T;
+  sentCount?: T;
+  failedCount?: T;
+  skippedCount?: T;
+  dryRun?: T;
+  startedAt?: T;
+  startedBy?: T;
+  finishedAt?: T;
+  testSentAt?: T;
+  testSentTo?: T;
+  lastError?: T;
+  leaseUntil?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "newsletter-sends_select".
+ */
+export interface NewsletterSendsSelect<T extends boolean = true> {
+  campaign?: T;
+  customer?: T;
+  email?: T;
+  status?: T;
+  sentAt?: T;
+  resendId?: T;
+  error?: T;
+  batch?: T;
+  claimedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

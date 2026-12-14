@@ -124,6 +124,8 @@ try {
   check('rambursare integrală: 12 plicuri anulate, comanda rambursată', refund.canceledShipments === 12 && o2b.paymentStatus === 'refunded', refund)
 
   // 7. Comandă de pe site (/comanda): ciornă → plată; Sameday easybox, integral, cu reducere.
+  const legacyCustomer = await payload.findByID({ collection: 'customers', id: created.customers[0], depth: 0 })
+  check('newsletter: clientul din Payment Links e abonat, temei „client dinainte de lansare”', legacyCustomer.newsletter?.status === 'subscribed' && legacyCustomer.newsletter.source === 'existing' && Boolean(legacyCustomer.newsletter.subscribedAt && legacyCustomer.newsletter.unsubscribeToken), legacyCustomer.newsletter)
   const draft = await payload.create({
     collection: 'orders',
     overrideAccess: true,
@@ -135,6 +137,7 @@ try {
       shippingAddress: 'Test Site\neasybox Test', envelopesTotal: 12, firstEdition: '2027-01',
       items: [{ kind: 'plan', name: 'Poșta Lunii – integral', quantity: 1, unitAmount: 660 }, { kind: 'shipping', name: 'Transport', quantity: 12, unitAmount: 20 }, { kind: 'discount', name: 'Reducere TEST50', quantity: 1, unitAmount: -50 }],
       meta: { marketingConsent: false },
+      newsletter: 'declined',
     },
   })
   created.orders.push(draft.id)
@@ -154,6 +157,8 @@ try {
   const ships3 = await payload.find({ collection: 'shipments', where: { order: { equals: draft.id } }, limit: 20, depth: 0 })
   check('site: ciorna a devenit plătită, cu sesiunea', o3.paymentStatus === 'paid' && o3.stripeSessionId === s3.id && o3.amount === 850)
   check('site: o plată, 12 plicuri Sameday easybox', pays3.totalDocs === 1 && ships3.totalDocs === 12 && ships3.docs.every((s) => s.carrier === 'sameday' && s.deliveryType === 'easybox' && Number(s.lockerId) === 2))
+  const declined = (await payload.findByID({ collection: 'customers', id: created.customers[0], depth: 0 })).newsletter
+  check('newsletter: „Nu vreau” bifat pe site → dezabonat, cu data (o singură dată, deși livrarea vine de două ori)', declined?.status === 'unsubscribed' && Boolean(declined.unsubscribedAt), declined)
   const again3 = await recordSiteOrder(s3, info3)
   check('site: a treia livrare nu dublează nimic', createdOf(again3) === false && (await payload.count({ collection: 'payments', where: { order: { equals: draft.id } } })).totalDocs === 1)
   const missing = await recordSiteOrder(session({ id: `cs_test_${tag}d`, metadata: { orderId: '999999999' } }), info3)

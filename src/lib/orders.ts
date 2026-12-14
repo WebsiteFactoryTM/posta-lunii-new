@@ -50,6 +50,8 @@ export async function ensureCheckoutRecords(order: Order, session: CheckoutSessi
       phone: current.phone,
       country: current.delivery?.country,
       stripeCustomerId: session.customer ?? null,
+      // Alegerea de pe `/comanda` (F6); se aplică o singură dată, când comanda primește clientul.
+      newsletter: current.newsletter ?? null,
     })
     current = await payload.update({ collection: 'orders', id: current.id, data: { customer: customer.id }, overrideAccess: true, depth: 0 })
   }

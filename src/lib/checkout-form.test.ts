@@ -75,3 +75,12 @@ describe('parseCheckoutForm', () => {
     expect(input).toMatchObject({ line: 'posta-secreta', variant: 'lunar', country: 'RO', method: 'sameday-home', email: 'ana@example.com', lockerId: null, coupon: 'VARA10', terms: true })
   })
 })
+
+describe('parseCheckoutForm — noutăți pe email', () => {
+  it('„Nu vreau să primesc noutăți” bifat → refuz; nebifat → fără refuz', () => {
+    const form = new FormData()
+    expect(parseCheckoutForm(form).newsletterOptOut).toBe(false)
+    form.set('newsletterOptOut', 'on')
+    expect(parseCheckoutForm(form).newsletterOptOut).toBe(true)
+  })
+})

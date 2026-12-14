@@ -118,6 +118,13 @@
 .pl-acc-empty h2 { margin: 0 0 8px; font-family: var(--serif); font-weight: 500; font-size: 24px; }
 .pl-acc-empty p { margin: 0 auto 18px; max-width: 46ch; color: var(--ink-600); }
 
+/* Noutăți pe email (F6) */
+.pl-acc-news { display: grid; gap: 10px; margin: 28px 0 0; padding: 22px 18px; border-radius: 16px; background: var(--paper-50); box-shadow: 0 0 0 1px var(--line) inset; scroll-margin-top: 96px; }
+.pl-acc-news h2 { margin: 0; font-family: var(--serif); font-weight: 500; font-size: 22px; line-height: 1.2; }
+.pl-acc-news p { margin: 0; color: var(--ink-600); font-size: 15px; line-height: 1.5; }
+.pl-acc-news .pl-acc-flash { margin: 0; }
+.pl-acc-news form { justify-self: start; }
+
 /* Conectarea */
 .pl-acc-login { max-width: 460px; margin: 8px auto 0; text-align: center; }
 .pl-acc-login__moon { width: 72px; margin: 0 auto 14px; }

@@ -174,6 +174,7 @@ async function prepareCheckout(_prev: CheckoutState, form: FormData): Promise<Ch
       firstEdition: firstEditionFor(now),
       items: price.lines.map((l) => ({ kind: l.kind, name: l.name, quantity: l.quantity, unitAmount: l.unitAmount })),
       meta: { marketingConsent: marketing, fbp: ref.fbp, fbc: ref.fbc },
+      newsletter: input.newsletterOptOut ? 'declined' : 'accepted',
     },
   })
 

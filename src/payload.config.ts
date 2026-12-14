@@ -17,6 +17,8 @@ import { Payments } from '@/collections/Payments'
 import { Shipments } from '@/collections/Shipments'
 import { PickupPoints } from '@/collections/PickupPoints'
 import { Coupons } from '@/collections/Coupons'
+import { Campaigns } from '@/collections/Campaigns'
+import { NewsletterSends } from '@/collections/NewsletterSends'
 import { Settings } from '@/globals/Settings'
 import { Navigation } from '@/globals/Navigation'
 import { Landing } from '@/globals/Landing'
@@ -33,7 +35,7 @@ export default buildConfig({
       titleSuffix: ' · Poșta Lunii',
     },
   },
-  collections: [Orders, Payments, Shipments, Customers, Coupons, Withdrawals, PickupPoints, Users, Media],
+  collections: [Orders, Payments, Shipments, Customers, Coupons, Campaigns, NewsletterSends, Withdrawals, PickupPoints, Users, Media],
   globals: [Landing, Navigation, Settings],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',

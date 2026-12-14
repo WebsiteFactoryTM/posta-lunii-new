@@ -1,9 +1,27 @@
-import type { CollectionConfig } from 'payload'
+import type { CollectionConfig, FieldHook } from 'payload'
 
-import { staffOnly } from '@/lib/access'
+import { isStaff, staffOnly } from '@/lib/access'
 
 /** Câmpuri doar pentru server: nu se citesc și nu se scriu din admin sau din API. */
 const SERVER_ONLY = { read: () => false, create: () => false, update: () => false }
+
+/**
+ * Când se schimbă starea newsletterului: data abonării / dezabonării și, dacă
+ * schimbarea vine din admin, temeiul „Pus din admin”. Serverul (cont, pagina de
+ * dezabonare, comanda) trimite el temeiul. Fără schimbare de stare: nimic.
+ */
+const newsletterStatusChange: FieldHook = ({ value, previousValue, siblingData, previousSiblingDoc, req }) => {
+  if (value === undefined || value === previousValue) return value
+  const now = new Date().toISOString()
+  if (value === 'subscribed') {
+    siblingData.subscribedAt = now
+    siblingData.unsubscribedAt = null
+    if (isStaff(req) && (siblingData.source == null || siblingData.source === previousSiblingDoc?.source)) siblingData.source = 'admin'
+  } else if (value === 'unsubscribed') {
+    siblingData.unsubscribedAt = now
+  }
+  return value
+}
 
 /**
  * Clienții: o persoană = un email. Se creează din webhook-ul Stripe (la prima
@@ -57,9 +75,14 @@ export const Customers: CollectionConfig = {
       ],
     },
     {
+      // F6: stările și temeiul sunt descrise în `lib/newsletter.ts`.
       name: 'newsletter',
       type: 'group',
       label: 'Newsletter',
+      admin: {
+        description:
+          'Abonează de mână doar clienții care au cerut-o (de exemplu pe email). Dezabonarea nu oprește emailurile despre comenzi și facturi.',
+      },
       fields: [
         {
           type: 'row',
@@ -68,17 +91,34 @@ export const Customers: CollectionConfig = {
               name: 'status',
               type: 'select',
               label: 'Stare',
-              defaultValue: 'subscribed',
-              admin: { width: '50%' },
+              defaultValue: 'none',
+              index: true,
+              admin: { width: '28%' },
               options: [
                 { label: 'Abonat', value: 'subscribed' },
                 { label: 'Dezabonat', value: 'unsubscribed' },
+                { label: 'Fără acord (doar emailuri despre comenzi)', value: 'none' },
+              ],
+              hooks: { beforeChange: [newsletterStatusChange] },
+            },
+            {
+              name: 'source',
+              type: 'select',
+              label: 'Temei',
+              admin: { readOnly: true, width: '28%' },
+              options: [
+                { label: 'Comandă pe site (fără refuz)', value: 'checkout' },
+                { label: 'Client dinainte de lansare', value: 'existing' },
+                { label: 'La cererea clientului, pe site', value: 'account' },
+                { label: 'Pus din admin', value: 'admin' },
               ],
             },
-            { name: 'unsubscribedAt', type: 'date', label: 'Dezabonat la', admin: { readOnly: true, width: '50%' } },
+            { name: 'subscribedAt', type: 'date', label: 'Abonat la', admin: { readOnly: true, width: '22%' } },
+            { name: 'unsubscribedAt', type: 'date', label: 'Dezabonat la', admin: { readOnly: true, width: '22%' } },
           ],
         },
-        // Pentru linkul de dezabonare dintr-un click. Se generează la creare (vezi `customers.ts`).
+        // Pentru linkul de dezabonare. Se pune la creare (`upsertCustomer`) și, pentru
+        // clienții creați altfel, la pornirea unei campanii (`lib/newsletter-send.ts`).
         { name: 'unsubscribeToken', type: 'text', unique: true, index: true, admin: { hidden: true } },
       ],
     },

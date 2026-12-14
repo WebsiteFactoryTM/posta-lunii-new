@@ -76,6 +76,22 @@ export default function PrivacyPage() {
                 <td>Art. 6 alin. (1) lit. b) — executarea contractului</td>
               </tr>
               <tr>
+                <td>Ești client și primești noutăți pe email (newsletter)</td>
+                <td>
+                  Emailul, numele, ce ai comandat (produsul, varianta, starea abonamentului, modul de livrare, țara), data
+                  abonării sau a dezabonării și ce emailuri de noutăți ți-am trimis
+                </td>
+                <td>
+                  Să îți trimitem din când în când noutăți despre edițiile și ofertele Poștei Lunii și ale Poștei Secrete
+                  (produse asemănătoare celor cumpărate) și să le potrivim cu ce ai comandat
+                </td>
+                <td>
+                  Art. 6 alin. (1) lit. f) — interesul nostru legitim de a le scrie clienților despre produsele noastre, în
+                  condițiile art. 12 alin. (2) din Legea nr. 506/2004. Dacă ceri singur să primești noutăți: art. 6 alin. (1)
+                  lit. a) — consimțământul tău. Te poți dezabona oricând, gratuit.
+                </td>
+              </tr>
+              <tr>
                 <td>Plata</td>
                 <td>
                   Datele cardului sunt introduse direct la Stripe; noi primim doar informații limitate (de ex. tipul
@@ -142,12 +158,29 @@ export default function PrivacyPage() {
         </div>
         <p>
           Când prelucrăm date pe temeiul interesului legitim, am verificat că interesul nostru (un site sigur, prevenirea
-          fraudei, răspunsuri la mesaje) nu prevalează asupra drepturilor tale. Te poți opune oricând acestor prelucrări.
+          fraudei, răspunsuri la mesaje, noutăți pentru clienți) nu prevalează asupra drepturilor tale. Te poți opune
+          oricând acestor prelucrări; față de newsletter, fără să ne spui de ce.
         </p>
         <p>
           Datele de comandă sunt necesare pentru încheierea contractului: fără ele nu putem încasa plata și nu îți putem
           trimite plicul. Nu vindem datele tale și nu luăm decizii automate (inclusiv profilare) care să producă efecte
-          juridice asupra ta. Nu îți trimitem newslettere sau mesaje de marketing fără acordul tău separat.
+          juridice asupra ta.{' '}
+          Nu îți trimitem alte mesaje de marketing decât newsletterul de mai jos.
+        </p>
+        <p>
+          <b>Newsletterul.</b> Clienților noștri le trimitem din când în când, pe email, noutăți despre ediții și oferte, și
+          numai despre produsele noastre.{' '}
+          {checkoutOnsite() ? <>La comanda pe site poți refuza de la început, bifând „Nu vreau să primesc noutăți pe email”. </> : null}
+          Te poți dezabona dintr-un clic, din linkul aflat în subsolul fiecărui email de noutăți,
+          {checkoutOnsite() ? (
+            <>
+              {' '}
+              din <Link href="/cont">contul tău</Link>
+            </>
+          ) : null}{' '}
+          sau scriindu-ne la <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>. Dezabonarea e gratuită, are efect
+          imediat și nu oprește emailurile despre comenzile tale (confirmări, facturi, livrare). Nu urmărim dacă deschizi
+          emailurile de noutăți sau pe ce linkuri dai clic.
         </p>
         <p>
           <b>Meta Pixel și Conversions API.</b> Doar dacă accepți cookie-urile de marketing, folosim Meta Pixel, un
@@ -208,8 +241,11 @@ export default function PrivacyPage() {
             <b>Vercel Inc.</b> (SUA) — găzduirea site-ului și a jurnalelor tehnice, ca persoană împuternicită.
           </li>
           <li>
-            <b>Furnizori de infrastructură</b> pentru baza de date a site-ului și pentru email — ca persoane
-            împuternicite, doar pentru a ne furniza serviciul.
+            <b>Resend</b> (SUA) — trimiterea emailurilor (despre comenzi și newsletter), ca persoană împuternicită.
+          </li>
+          <li>
+            <b>Furnizori de infrastructură</b> pentru baza de date a site-ului — ca persoane împuternicite, doar pentru a
+            ne furniza serviciul.
           </li>
           <li>
             <b>Google Ireland Limited</b> — Google Analytics 4, doar dacă ai acceptat cookie-urile de statistică.
@@ -233,7 +269,7 @@ export default function PrivacyPage() {
 
       <LegalSection id="transferuri" title="4. Transferuri în afara Spațiului Economic European">
         <p>
-          Unii furnizori (Vercel, Stripe, Google, Meta) pot prelucra date în Statele Unite. Aceste transferuri se fac pe baza
+          Unii furnizori (Vercel, Stripe, Resend, Google, Meta) pot prelucra date în Statele Unite. Aceste transferuri se fac pe baza
           deciziei de adecvare a Comisiei Europene pentru Cadrul UE-SUA privind protecția datelor (EU-U.S. Data Privacy
           Framework), pentru furnizorii certificați, și/sau pe baza clauzelor contractuale standard aprobate de Comisia
           Europeană, împreună cu măsuri suplimentare de securitate. Ne poți cere o copie a garanțiilor folosite.
@@ -270,6 +306,10 @@ export default function PrivacyPage() {
           <li>
             <b>Alegerea ta privind cookie-urile</b> — 6 luni, apoi te întrebăm din nou.
           </li>
+          <li>
+            <b>Newsletterul</b> — cât timp ești abonat. După dezabonare păstrăm doar faptul că te-ai dezabonat și data, ca
+            să nu-ți mai scriem din greșeală. Evidența emailurilor de noutăți trimise se șterge după 3 ani.
+          </li>
         </ul>
         <p>La expirarea acestor termene, datele sunt șterse sau anonimizate.</p>
       </LegalSection>
@@ -294,7 +334,8 @@ export default function PrivacyPage() {
             automat;
           </li>
           <li>
-            <b>la opoziție</b> — față de prelucrările bazate pe interesul legitim;
+            <b>la opoziție</b> — față de prelucrările bazate pe interesul legitim și, oricând și fără motiv, față de
+            newsletter (marketingul direct);
           </li>
           <li>
             <b>de a-ți retrage consimțământul</b> oricând (de exemplu, pentru cookie-uri, din „Setări cookie” din josul

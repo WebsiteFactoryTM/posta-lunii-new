@@ -11,6 +11,7 @@ import { accountEnabled, currentCustomer, endSession, startSession } from '@/lib
 import { cancelSubscription, cardUpdateUrl, extendSubscription, isCancelReason, resumeSubscription, type AccountResult } from '@/lib/account-subscription'
 import { cleanEmail, CODE_LENGTH, isEmail, normalizeCode, RESEND_COOLDOWN_SECONDS, safeNextPath } from '@/lib/account-token'
 import { parseCheckoutForm, type CheckoutErrors } from '@/lib/checkout-form'
+import { setNewsletterChoice } from '@/lib/newsletter-preferences'
 
 /**
  * Acțiunile contului (F4). Fiecare verifică pe server: contul e pornit, clientul
@@ -160,4 +161,24 @@ export async function deliveryAction(reference: string, _prev: DeliveryState, fo
   }
   done(atCourier ? 'livrare-awb' : 'livrare', reference)
   return { status: 'idle' }
+}
+
+// ---------------------------------------------------------------------------
+// Noutăți pe email (F6-1)
+// ---------------------------------------------------------------------------
+
+/** „Vreau să primesc noutăți” / „Nu mai vreau noutăți”: alegerea clientului, cu data ei (temei: cererea lui). */
+export async function newsletterAction(subscribe: boolean, _prev: ActionState): Promise<ActionState> {
+  if (!accountEnabled()) redirect('/')
+  const customer = await currentCustomer()
+  if (!customer) redirect('/cont')
+  try {
+    const payload = await getPayload({ config })
+    await setNewsletterChoice(payload, customer, subscribe)
+  } catch (error) {
+    unstable_rethrow(error)
+    console.error('[posta-lunii] cont: alegerea despre noutăți nu a putut fi salvată', error)
+    return { error: 'Nu am putut salva alegerea acum. Încearcă din nou peste un minut.' }
+  }
+  redirect(`/cont?ok=${subscribe ? 'noutati-da' : 'noutati-nu'}#noutati`)
 }
