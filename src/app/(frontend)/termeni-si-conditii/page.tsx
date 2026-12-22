@@ -97,8 +97,8 @@ export default function TermsPage() {
               TVA, așa că prețurile nu conțin TVA. Prețurile includ livrarea prin Poșta Română în România.
             </p>
             <p>
-              Livrarea prin curier Sameday (la adresă sau la un easybox) costă 20 lei în plus pe plic, iar livrarea în
-              afara României costă 15 lei în plus pe plic. Transportul se vede separat la comandă și se plătește odată cu
+              Livrarea prin curier Sameday costă în plus, pe plic, 20 lei la adresă sau 15 lei la un easybox, iar
+              livrarea în afara României costă 15 lei în plus pe plic. Transportul se vede separat la comandă și se plătește odată cu
               fiecare plată (la plata integrală, pentru toate cele 12 plicuri).
             </p>
             <p>Codurile de reducere se introduc la comandă, iar condițiile lor se afișează înainte de plată.</p>

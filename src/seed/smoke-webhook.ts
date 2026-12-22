@@ -131,22 +131,22 @@ try {
     overrideAccess: true,
     data: {
       reference: `PL-${tag}-SITE`, status: 'new', source: 'site', paymentStatus: 'pending', productLine: 'posta-lunii', variant: 'anual-integral',
-      amount: 850, currency: 'ron', planAmount: 660, shippingAmount: 240, discountAmount: 50, couponCode: 'TEST50',
+      amount: 790, currency: 'ron', planAmount: 660, shippingAmount: 180, discountAmount: 50, couponCode: 'TEST50',
       name: 'Test Site', email: `${tag}@example.com`, phone: '0722123456', deliveryMethod: 'sameday-easybox',
       delivery: { country: 'RO', county: 'TM', city: 'Timisoara', lockerId: 2, lockerName: 'easybox Test', lockerAddress: 'Str. Test 1' },
       shippingAddress: 'Test Site\neasybox Test', envelopesTotal: 12, firstEdition: '2027-01',
-      items: [{ kind: 'plan', name: 'Poșta Lunii – integral', quantity: 1, unitAmount: 660 }, { kind: 'shipping', name: 'Transport', quantity: 12, unitAmount: 20 }, { kind: 'discount', name: 'Reducere TEST50', quantity: 1, unitAmount: -50 }],
+      items: [{ kind: 'plan', name: 'Poșta Lunii – integral', quantity: 1, unitAmount: 660 }, { kind: 'shipping', name: 'Transport', quantity: 12, unitAmount: 15 }, { kind: 'discount', name: 'Reducere TEST50', quantity: 1, unitAmount: -50 }],
       meta: { marketingConsent: false },
       newsletter: 'declined',
     },
   })
   created.orders.push(draft.id)
   const s3 = session({
-    id: `cs_test_${tag}c`, mode: 'payment', amount_total: 85000, client_reference_id: 'pl1_anual-integral_0', subscription: null, invoice: null,
-    payment_intent: `pi_${tag}c`, metadata: { orderId: String(draft.id), reference: draft.reference, varianta: 'anual-integral', linie: 'posta-lunii', transport: '240' },
+    id: `cs_test_${tag}c`, mode: 'payment', amount_total: 79000, client_reference_id: 'pl1_anual-integral_0', subscription: null, invoice: null,
+    payment_intent: `pi_${tag}c`, metadata: { orderId: String(draft.id), reference: draft.reference, varianta: 'anual-integral', linie: 'posta-lunii', transport: '180' },
   })
   const info3 = purchaseInfo(s3, 'posta-lunii')
-  check('Meta: valoarea fără transport (D-22), plata întreagă afișată', info3.value === 610 && info3.paid === 850, { value: info3.value, paid: info3.paid })
+  check('Meta: valoarea fără transport (D-22), plata întreagă afișată', info3.value === 610 && info3.paid === 790, { value: info3.value, paid: info3.paid })
   const foreign = await recordSiteOrder({ ...s3, id: `cs_test_${tag}x`, metadata: { ...s3.metadata, reference: 'HT-ALTCEVA' } }, info3)
   check('site: referință străină pe același orderId → ignorată', Boolean(foreign && 'foreign' in foreign) && (await payload.findByID({ collection: 'orders', id: draft.id, depth: 0 })).paymentStatus === 'pending')
   const [a, b] = await Promise.all([recordSiteOrder(s3, info3), recordSiteOrder(s3, info3)])
@@ -155,7 +155,7 @@ try {
   const o3 = await payload.findByID({ collection: 'orders', id: draft.id, depth: 0 })
   const pays3 = await payload.count({ collection: 'payments', where: { order: { equals: draft.id } } })
   const ships3 = await payload.find({ collection: 'shipments', where: { order: { equals: draft.id } }, limit: 20, depth: 0 })
-  check('site: ciorna a devenit plătită, cu sesiunea', o3.paymentStatus === 'paid' && o3.stripeSessionId === s3.id && o3.amount === 850)
+  check('site: ciorna a devenit plătită, cu sesiunea', o3.paymentStatus === 'paid' && o3.stripeSessionId === s3.id && o3.amount === 790)
   check('site: o plată, 12 plicuri Sameday easybox', pays3.totalDocs === 1 && ships3.totalDocs === 12 && ships3.docs.every((s) => s.carrier === 'sameday' && s.deliveryType === 'easybox' && Number(s.lockerId) === 2))
   const declined = (await payload.findByID({ collection: 'customers', id: created.customers[0], depth: 0 })).newsletter
   check('newsletter: „Nu vreau” bifat pe site → dezabonat, cu data (o singură dată, deși livrarea vine de două ori)', declined?.status === 'unsubscribed' && Boolean(declined.unsubscribedAt), declined)

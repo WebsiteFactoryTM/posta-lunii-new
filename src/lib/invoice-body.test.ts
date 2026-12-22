@@ -11,11 +11,12 @@ describe('invoicePlan', () => {
     expect(plan).toEqual({ kind: 'invoice', lines: [{ name: 'Poșta Lunii - un plic', code: 'PL-PLIC', quantity: 1, price: 60 }], discount: 0, discountName: 'Reducere', total: 60 })
   })
 
-  it('abonament cu Sameday și prima lună gratuită: plan + transport − reducere = 20', () => {
-    const plan = invoicePlan({ productLine: 'posta-secreta', variant: 'anual-recurent', deliveryMethod: 'sameday-easybox', couponCode: 'GRATIS' }, { amount: 20, kind: 'initial' })
+  it('abonament cu easybox și prima lună gratuită: plan + transport − reducere = 15', () => {
+    const plan = invoicePlan({ productLine: 'posta-secreta', variant: 'anual-recurent', deliveryMethod: 'sameday-easybox', couponCode: 'GRATIS' }, { amount: 15, kind: 'initial' })
     expect(plan.kind).toBe('invoice')
     if (plan.kind !== 'invoice') return
     expect(plan.lines.map((l) => l.name)).toEqual(['Poșta Secretă - abonament', 'Transport Sameday'])
+    expect(plan.lines[1]).toMatchObject({ code: 'TRANSPORT-SAMEDAY', price: 15 })
     expect(plan.discount).toBe(55)
     expect(plan.discountName).toBe('Reducere GRATIS')
   })
@@ -28,6 +29,12 @@ describe('invoicePlan', () => {
   it('plata lunară cu transport internațional: 55 + 15', () => {
     const plan = invoicePlan({ productLine: 'posta-lunii', variant: 'anual-recurent', deliveryMethod: 'posta-international' }, { amount: 70, kind: 'renewal' })
     expect(plan.kind === 'invoice' && plan.discount).toBe(0)
+  })
+
+  it('easybox comandat la 20 lei (înainte de 15): plata lunară se facturează cu prețul comenzii', () => {
+    const plan = invoicePlan({ productLine: 'posta-lunii', variant: 'anual-recurent', deliveryMethod: 'sameday-easybox', planAmount: 55, shippingAmount: 20 }, { amount: 75, kind: 'renewal' })
+    expect(plan.kind === 'invoice' && plan.discount).toBe(0)
+    expect(plan.kind === 'invoice' && plan.lines[1]).toEqual({ name: 'Transport Sameday', code: 'TRANSPORT-SAMEDAY', quantity: 1, price: 20 })
   })
 
   it('prețurile vin din comandă (ce s-a cerut în Stripe), nu din constantele de azi', () => {

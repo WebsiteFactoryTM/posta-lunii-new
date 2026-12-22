@@ -98,7 +98,9 @@ try {
 
   // --- sumele din Stripe = sumele de pe site ---
   const totals: Array<[string, ProductLine, VariantKey, DeliveryMethod, number]> = [
-    [gratis.code, 'posta-lunii', 'anual-recurent', 'sameday-easybox', 20],
+    [gratis.code, 'posta-lunii', 'anual-recurent', 'sameday-easybox', 15],
+    [gratis.code, 'posta-lunii', 'anual-recurent', 'sameday-home', 20],
+    [p10.code, 'posta-secreta', 'anual-integral', 'sameday-easybox', 756],
     [gratis.code, 'posta-lunii', 'anual-recurent', 'posta-romana', 0],
     [gratisT.code, 'posta-lunii', 'anual-recurent', 'sameday-home', 0],
     [p10.code, 'posta-secreta', 'anual-integral', 'sameday-home', 810],

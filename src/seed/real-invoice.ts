@@ -85,9 +85,9 @@ try {
       variant: 'anual-recurent',
       deliveryMethod: 'sameday-easybox',
       planAmount: 55,
-      shippingAmount: 20,
+      shippingAmount: 15,
       discountAmount: 5.5,
-      amount: 69.5,
+      amount: 64.5,
       couponCode: 'PROBA10',
       envelopesTotal: 12,
       name: 'PROBA factura Posta Lunii (se sterge)',
@@ -101,7 +101,7 @@ try {
     collection: 'payments',
     overrideAccess: true,
     depth: 0,
-    data: { order: order.id, kind: 'initial', sequence: 1, amount: 69.5, currency: 'ron', paidAt: new Date().toISOString(), stripeKey: `probe_${tag}`, livemode: true, invoiceStatus: 'none' },
+    data: { order: order.id, kind: 'initial', sequence: 1, amount: 64.5, currency: 'ron', paidAt: new Date().toISOString(), stripeKey: `probe_${tag}`, livemode: true, invoiceStatus: 'none' },
   })) as Payment
   paymentId = payment.id
 

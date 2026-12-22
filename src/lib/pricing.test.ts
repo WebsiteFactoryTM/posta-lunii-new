@@ -11,15 +11,26 @@ describe('priceOrder', () => {
     expect(price.envelopes).toBe(1)
   })
 
-  it('Sameday la abonament: 20 lei în fiecare lună', () => {
-    const price = priceOrder({ line: 'posta-lunii', variant: 'anual-recurent', method: 'sameday-easybox' })
+  it('Sameday la adresă, abonament: 20 lei în fiecare lună', () => {
+    const price = priceOrder({ line: 'posta-lunii', variant: 'anual-recurent', method: 'sameday-home' })
     expect(price.recurring).toBe(true)
     expect(price.dueNow).toBe(75)
     expect(price.monthlyAfter).toBe(75)
     expect(price.envelopes).toBe(12)
   })
 
-  it('Sameday la integral: 240 lei = 20 × 12', () => {
+  it('Sameday la easybox: 15 lei pe plic', () => {
+    expect(priceOrder({ line: 'posta-lunii', variant: 'lunar', method: 'sameday-easybox' }).dueNow).toBe(75)
+    const monthly = priceOrder({ line: 'posta-lunii', variant: 'anual-recurent', method: 'sameday-easybox' })
+    expect(monthly.dueNow).toBe(70)
+    expect(monthly.monthlyAfter).toBe(70)
+    const integral = priceOrder({ line: 'posta-secreta', variant: 'anual-integral', method: 'sameday-easybox' })
+    expect(integral.lines.find((l) => l.kind === 'shipping')).toMatchObject({ unitAmount: 15, quantity: 12 })
+    expect(integral.shippingAmount).toBe(180)
+    expect(integral.dueNow).toBe(840)
+  })
+
+  it('Sameday la adresă, integral: 240 lei = 20 × 12', () => {
     const price = priceOrder({ line: 'posta-secreta', variant: 'anual-integral', method: 'sameday-home' })
     const shipping = price.lines.find((l) => l.kind === 'shipping')!
     expect(shipping.unitAmount).toBe(20)
@@ -70,15 +81,15 @@ describe('priceOrder', () => {
     const free = { code: 'GRATIS', percentOff: 100, duration: 'once' as const }
     const price = priceOrder({ line: 'posta-lunii', variant: 'anual-recurent', method: 'sameday-easybox', discount: free })
     expect(price.discountAmount).toBe(55)
-    expect(price.dueNow).toBe(20)
-    expect(price.shippingDue).toBe(20)
-    expect(price.monthlyAfter).toBe(75)
+    expect(price.dueNow).toBe(15)
+    expect(price.shippingDue).toBe(15)
+    expect(price.monthlyAfter).toBe(70)
 
     const withShipping = priceOrder({ line: 'posta-lunii', variant: 'anual-recurent', method: 'sameday-easybox', discount: { ...free, includeShipping: true } })
-    expect(withShipping.discountAmount).toBe(75)
+    expect(withShipping.discountAmount).toBe(70)
     expect(withShipping.dueNow).toBe(0)
     expect(withShipping.shippingDue).toBe(0)
-    expect(withShipping.monthlyAfter).toBe(75)
+    expect(withShipping.monthlyAfter).toBe(70)
     expect(discountLabel(free, 'anual-recurent')).toBe('prima lună gratuită')
     expect(discountLabel({ ...free, includeShipping: true }, 'anual-recurent')).toBe('prima lună gratuită, inclusiv transportul')
   })
@@ -116,7 +127,9 @@ describe('metode de livrare', () => {
   })
 
   it('etichetele de transport', () => {
-    expect(shippingLabel('anual-integral', 'sameday-easybox')).toBe('240 lei (20 lei × 12 luni)')
+    expect(shippingLabel('anual-integral', 'sameday-easybox')).toBe('180 lei (15 lei × 12 luni)')
+    expect(shippingLabel('anual-integral', 'sameday-home')).toBe('240 lei (20 lei × 12 luni)')
+    expect(shippingLabel('lunar', 'sameday-easybox')).toBe('15 lei')
     expect(shippingLabel('anual-recurent', 'sameday-home')).toBe('20 lei / lună')
     expect(shippingLabel('lunar', 'posta-romana')).toBe('Gratuit')
   })

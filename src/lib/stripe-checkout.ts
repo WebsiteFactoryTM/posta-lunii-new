@@ -10,7 +10,8 @@ import { hasStripeKey, stripeApi } from './stripe-api'
  * validarea codurilor de reducere. Doar pe server.
  *
  * - Planurile folosesc prețurile Stripe existente; transportul are prețuri
- *   proprii (recurent la abonament, unic cu cantitate 1 sau 12 în rest).
+ *   proprii (recurent la abonament, unic cu cantitate 1 sau 12 în rest):
+ *   Sameday la adresă, Sameday la easybox și internațional.
  * - Înainte de prima sesiune, sumele prețurilor din Stripe se compară cu
  *   `PLAN_PRICE` / `SHIPPING_FEE`: un preț schimbat într-o parte și nu în
  *   cealaltă ar face ca suma afișată să difere de cea încasată.
@@ -42,8 +43,11 @@ export const planPriceIds = () =>
 
 const SHIPPING_PRICES = {
   sameday: { monthly: process.env.STRIPE_PRICE_TRANSPORT_SAMEDAY_LUNAR, once: process.env.STRIPE_PRICE_TRANSPORT_SAMEDAY_UNIC },
+  easybox: { monthly: process.env.STRIPE_PRICE_TRANSPORT_EASYBOX_LUNAR, once: process.env.STRIPE_PRICE_TRANSPORT_EASYBOX_UNIC },
   international: { monthly: process.env.STRIPE_PRICE_TRANSPORT_INTL_LUNAR, once: process.env.STRIPE_PRICE_TRANSPORT_INTL_UNIC },
 }
+
+const SHIPPING_ENV: Record<keyof typeof SHIPPING_PRICES, string> = { sameday: 'SAMEDAY', easybox: 'EASYBOX', international: 'INTL' }
 
 const PLAN_ENV: Record<ProductLine, Record<VariantKey, string>> = {
   'posta-lunii': { lunar: 'STRIPE_PRICE_PL_LUNAR', 'anual-recurent': 'STRIPE_PRICE_PL_RECURENT', 'anual-integral': 'STRIPE_PRICE_PL_INTEGRAL' },
@@ -52,8 +56,8 @@ const PLAN_ENV: Record<ProductLine, Record<VariantKey, string>> = {
 
 function shippingPrice(method: DeliveryMethod, recurring: boolean): { id?: string; env: string } | null {
   if (!SHIPPING_FEE[method]) return null
-  const kind = method === 'posta-international' ? 'international' : 'sameday'
-  const env = `STRIPE_PRICE_TRANSPORT_${kind === 'sameday' ? 'SAMEDAY' : 'INTL'}_${recurring ? 'LUNAR' : 'UNIC'}`
+  const kind = method === 'posta-international' ? 'international' : method === 'sameday-easybox' ? 'easybox' : 'sameday'
+  const env = `STRIPE_PRICE_TRANSPORT_${SHIPPING_ENV[kind]}_${recurring ? 'LUNAR' : 'UNIC'}`
   return { id: SHIPPING_PRICES[kind][recurring ? 'monthly' : 'once'], env }
 }
 
@@ -131,9 +135,9 @@ export async function planProductId(line: ProductLine, variant: VariantKey): Pro
   return (await priceInfo(id)).product
 }
 
-/** Produsele Stripe ale transportului (Sameday și internațional), pentru cupoanele care includ transportul. */
+/** Produsele Stripe ale transportului (Sameday la adresă și la easybox, internațional), pentru cupoanele care includ transportul. */
 export async function shippingProductIds(): Promise<string[]> {
-  const ids = [SHIPPING_PRICES.sameday.monthly, SHIPPING_PRICES.sameday.once, SHIPPING_PRICES.international.monthly, SHIPPING_PRICES.international.once]
+  const ids = Object.values(SHIPPING_PRICES).flatMap((prices) => [prices.monthly, prices.once])
   if (ids.some((id) => !id)) throw new CheckoutConfigError('Lipsesc prețurile de transport (STRIPE_PRICE_TRANSPORT_*)')
   const products = await Promise.all(ids.map(async (id) => (await priceInfo(id!)).product))
   return [...new Set(products)]

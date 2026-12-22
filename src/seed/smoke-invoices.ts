@@ -99,7 +99,7 @@ try {
   const r1b = await issueInvoice(payload, p1.id, { manual: true })
   check('a doua emitere refuzată', r1b.status === 'not-started', JSON.stringify(r1b))
 
-  // 3. Abonament Poșta Secretă cu easybox și prima lună gratuită: 20 lei.
+  // 3. Abonament Poșta Secretă cu easybox și prima lună gratuită: 15 lei (doar transportul).
   const o3 = await makeOrder({
     productLine: 'posta-secreta',
     variant: 'anual-recurent',
@@ -107,8 +107,8 @@ try {
     couponCode: 'SMOKEGRATIS',
     delivery: { country: 'RO', county: 'CJ', city: 'Cluj-Napoca', lockerName: 'easybox Test', lockerAddress: 'Str. Easy 2' },
   })
-  const r3 = await issueInvoice(payload, (await makePayment(o3, 20)).id)
-  check('PS easybox cu cupon 20 lei → simulată', r3.status === 'issued', JSON.stringify(r3))
+  const r3 = await issueInvoice(payload, (await makePayment(o3, 15)).id)
+  check('PS easybox cu cupon 15 lei → simulată', r3.status === 'issued', JSON.stringify(r3))
 
   // 4. Plata lunară cu Sameday (75) și integral cu Sameday și 10% (810).
   const o4 = await makeOrder({ productLine: 'posta-lunii', variant: 'anual-recurent', deliveryMethod: 'sameday-home' })

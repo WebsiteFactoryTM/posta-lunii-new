@@ -13,16 +13,15 @@ import { findCounty } from './ro-counties'
 
 /**
  * Schimbarea adresei sau a easybox-ului din cont (F4-3). Prețul nu se schimbă
- * de aici: clientul rămâne la aceeași metodă, cu o singură excepție — între
- * „Sameday, la adresă” și „Sameday, la easybox” (același preț). Trecerea între
- * Poșta Română și Sameday schimbă transportul din abonament și o face adminul
+ * de aici: clientul rămâne la aceeași metodă. Orice altă metodă are alt preț
+ * de transport (Poșta Română gratuit, Sameday la adresă 20 lei, la easybox
+ * 15 lei), deci trecerea schimbă transportul din abonament și o face adminul
  * (§4.7 din PLAN.md). Plicurile fără AWB primesc noua adresă (hook-ul comenzii).
  */
 
-/** Metodele între care poate alege clientul, plecând de la cea a comenzii. */
+/** Metodele între care poate alege clientul: doar cea a comenzii (celelalte au alt preț de transport). */
 export function allowedMethods(current: string | null | undefined): DeliveryMethod[] {
-  const method = isDeliveryMethod(current) ? current : 'posta-romana'
-  return method === 'sameday-home' || method === 'sameday-easybox' ? ['sameday-home', 'sameday-easybox'] : [method]
+  return [isDeliveryMethod(current) ? current : 'posta-romana']
 }
 
 export type DeliveryChange = { ok: true; awbNote: string | null } | { ok: false; errors: CheckoutErrors; message?: string }

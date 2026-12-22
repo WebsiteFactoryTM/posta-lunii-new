@@ -3,11 +3,11 @@
  * de pagina de comandă, de crearea sesiunii Stripe, de emailuri și de factură,
  * ca suma afișată să fie întotdeauna cea încasată.
  *
- * | Variantă         | Plan            | Poșta Română (RO) | Sameday (RO)     | Poșta Română, altă țară |
- * | ---------------- | --------------- | ----------------- | ---------------- | ----------------------- |
- * | `lunar`          | 60 lei, o dată  | gratuit           | 20 lei, o dată   | 15 lei, o dată          |
- * | `anual-recurent` | 55 lei / lună   | gratuit           | 20 lei / lună    | 15 lei / lună           |
- * | `anual-integral` | 660 lei, o dată | gratuit           | 240 lei (20×12)  | 180 lei (15×12)         |
+ * | Variantă         | Plan            | Poșta Română (RO) | Sameday, la adresă | Sameday, la easybox | Poșta Română, altă țară |
+ * | ---------------- | --------------- | ----------------- | ------------------ | ------------------- | ----------------------- |
+ * | `lunar`          | 60 lei, o dată  | gratuit           | 20 lei, o dată     | 15 lei, o dată      | 15 lei, o dată          |
+ * | `anual-recurent` | 55 lei / lună   | gratuit           | 20 lei / lună      | 15 lei / lună       | 15 lei / lună           |
+ * | `anual-integral` | 660 lei, o dată | gratuit           | 240 lei (20×12)    | 180 lei (15×12)     | 180 lei (15×12)         |
  *
  * Reducerea (cuponul) se aplică planului; transportului doar dacă cuponul are
  * „Se aplică și transportului” (`includeShipping`).
@@ -36,7 +36,7 @@ export const isSameday = (method: DeliveryMethod) => method === 'sameday-home' |
 export const SHIPPING_FEE: Record<DeliveryMethod, number> = {
   'posta-romana': 0,
   'sameday-home': 20,
-  'sameday-easybox': 20,
+  'sameday-easybox': 15,
   'posta-international': 15,
 }
 

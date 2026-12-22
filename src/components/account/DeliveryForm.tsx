@@ -14,7 +14,7 @@ export type DeliveryValues = AddressValues & { method: DeliveryMethod; name: str
 
 type Props = {
   action: (state: DeliveryState, form: FormData) => Promise<DeliveryState>
-  /** Metodele între care poate alege clientul (una singură, sau Sameday adresă / easybox). */
+  /** Metodele între care poate alege clientul (azi una singură: cea a comenzii, vezi `allowedMethods`). */
   methods: DeliveryMethod[]
   initial: DeliveryValues
 }

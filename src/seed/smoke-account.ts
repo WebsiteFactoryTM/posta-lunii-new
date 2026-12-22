@@ -14,6 +14,7 @@ import { sql } from '@payloadcms/db-postgres'
 import { loadOrderView, ownedOrder } from '@/lib/account'
 import { changeDelivery } from '@/lib/account-delivery'
 import { customerForLogin, requestLoginCode, verifyLoginCode } from '@/lib/account-login'
+import { searchLockers } from '@/lib/lockers'
 import { cancelSubscription, cardUpdateUrl, extendSubscription, resumeSubscription } from '@/lib/account-subscription'
 import { accountKey, hashLoginCode } from '@/lib/account-token'
 import { stripeApi, stripeLivemode } from '@/lib/stripe-api'
@@ -74,14 +75,24 @@ try {
   })
 
   // --- Livrarea (F4-3) ---
-  const method = order.deliveryMethod === 'sameday-easybox' ? 'sameday-home' : (order.deliveryMethod ?? 'posta-romana')
-  const delivery = await changeDelivery(payload, order, {
-    country: 'RO', method, name: 'Test Cont', phone: '0712345678', county: 'TM', city: 'Timișoara', street: 'Strada Testului 1', details: 'Ap. 2', postalCode: '300001', lockerId: null,
-  })
+  // Aceeași metodă ca a comenzii (celelalte au alt preț): la easybox alt easybox, altfel altă adresă.
+  const method = order.deliveryMethod ?? 'posta-romana'
+  const easybox = method === 'sameday-easybox'
+  const home = { country: 'RO', name: 'Test Cont', phone: '0712345678', county: 'TM', city: 'Timișoara', street: 'Strada Testului 1', details: 'Ap. 2', postalCode: '300001', lockerId: null }
+  const locker = easybox ? (await searchLockers(payload, { kind: 'text', q: 'timisoara', limit: 5 })).find((l) => l.lockerId !== order.delivery?.lockerId) : null
+  if (easybox && !locker) throw new Error('Niciun easybox în baza de date: rulează sync-lockers.')
+  const delivery = await changeDelivery(payload, order, easybox ? { ...home, method, county: '', city: '', street: '', details: '', postalCode: '', lockerId: locker!.lockerId } : { ...home, method })
   const moved = await fresh(order.id)
   const pending = await payload.find({ collection: 'shipments', where: { and: [{ order: { equals: order.id } }, { status: { equals: 'pending' } }] }, limit: 20, depth: 0, overrideAccess: true })
-  check('adresa nouă pe comandă', delivery.ok && Boolean(moved.shippingAddress?.includes('Strada Testului 1')), delivery)
-  check('plicurile neexpediate au adresa nouă', pending.docs.every((s) => s.address?.includes('Strada Testului 1')), pending.docs.map((s) => s.address))
+  if (easybox) {
+    check('easybox-ul nou pe comandă', delivery.ok && moved.delivery?.lockerId === locker!.lockerId && Boolean(moved.shippingAddress?.includes(locker!.name)), delivery)
+    check('plicurile neexpediate au easybox-ul nou', pending.docs.every((s) => s.lockerId === locker!.lockerId), pending.docs.map((s) => s.lockerId))
+    const toHome = await changeDelivery(payload, moved, { ...home, method: 'sameday-home' })
+    check('easybox → la adresă (15 → 20 lei): refuzată', !toHome.ok, toHome)
+  } else {
+    check('adresa nouă pe comandă', delivery.ok && Boolean(moved.shippingAddress?.includes('Strada Testului 1')), delivery)
+    check('plicurile neexpediate au adresa nouă', pending.docs.every((s) => s.address?.includes('Strada Testului 1')), pending.docs.map((s) => s.address))
+  }
   const other = await changeDelivery(payload, order, { country: 'RO', method: 'posta-international', name: 'X', phone: '0712345678', county: '', city: '', street: '', details: '', postalCode: '', lockerId: null })
   check('altă metodă (alt preț): refuzată', !other.ok)
 

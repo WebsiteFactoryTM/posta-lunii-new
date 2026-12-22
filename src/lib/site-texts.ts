@@ -11,18 +11,18 @@ export const checkoutOnsite = () => process.env.CHECKOUT_ONSITE === '1'
 
 export const ONSITE_DELIVERY = {
   /** Rândul de livrare de pe cardurile de preț. */
-  // Spațiu nedespărțitor: „+20” nu rămâne singur la capăt de rând.
-  priceLine: 'Livrare gratuită prin Poșta Română · Sameday la ușă sau la easybox: +20\u00a0lei/plic',
+  // Spații nedespărțitoare: „+15” și „+20” nu rămân singure la capăt de rând.
+  priceLine: 'Livrare gratuită prin Poșta Română · Sameday la easybox: +15\u00a0lei/plic, la ușă: +20\u00a0lei/plic',
   /** Paragraful despre adresă, sub butoanele de comandă. */
   addressNote:
-    'La comandă alegi livrarea: Poșta Română (gratuit, în cutia poștală) sau curier Sameday, la adresă ori la un easybox (+20 lei pe plic). Pentru Poșta Română, scrie adresa completă: stradă, număr, bloc, scară, etaj, apartament, localitate, județ și cod poștal.',
+    'La comandă alegi livrarea: Poșta Română (gratuit, în cutia poștală) sau curier Sameday, la un easybox (+15 lei pe plic) ori la adresă (+20 lei pe plic). Pentru Poșta Română, scrie adresa completă: stradă, număr, bloc, scară, etaj, apartament, localitate, județ și cod poștal.',
   /** Nota de sub planuri (începutul e îngroșat). */
   shippingLead: 'Livrăm în România și în străinătate',
   shippingRest:
     ' (toată Europa, Canada și SUA), prin Poșta Română, cu 15 lei în plus pe plic. Dacă e un cadou, completează la comandă adresa persoanei care primește plicul.',
   /** `llms.txt` și `llms.xml`. */
   summary:
-    'lunar, prin Poșta Română (inclusă în preț) sau curier Sameday, la adresă ori la un easybox (+20 lei pe plic); în străinătate (Europa, Canada, SUA) prin Poșta Română, +15 lei pe plic',
+    'lunar, prin Poșta Română (inclusă în preț) sau curier Sameday, la un easybox (+15 lei pe plic) ori la adresă (+20 lei pe plic); în străinătate (Europa, Canada, SUA) prin Poșta Română, +15 lei pe plic',
 } as const
 
 /**
@@ -37,7 +37,7 @@ const FAQ_AT_LAUNCH = [
     before:
       'Plicul vine prin Poșta Română, direct în cutia poștală, la adresa completată la plată. Livrarea e inclusă în preț. Ca să ajungă fără probleme, scrie adresa completă: stradă, număr, bloc, scară, etaj, apartament, localitate, județ și cod poștal.',
     after:
-      'Alegi la comandă: prin Poșta Română, gratuit, direct în cutia poștală, sau prin curier Sameday, la ușă ori la un easybox, cu 20 lei pe plic. La abonament, transportul se plătește odată cu fiecare plată lunară; la plata integrală sunt 240 lei (20 lei × 12 plicuri).',
+      'Alegi la comandă: prin Poșta Română, gratuit, direct în cutia poștală, sau prin curier Sameday, la un easybox, cu 15 lei pe plic, ori la ușă, cu 20 lei pe plic. La abonament, transportul se plătește odată cu fiecare plată lunară; la plata integrală, pentru toate cele 12 plicuri: 180 lei la easybox, 240 lei la ușă.',
   },
   {
     question: 'Livrați și în afara României? Pot face cadou?',

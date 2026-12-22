@@ -171,7 +171,7 @@ export const Coupons: CollectionConfig = {
       ...TERM,
       admin: {
         description:
-          'Bifat: reducerea acoperă și transportul (Sameday 20 lei, internațional 15 lei); la „Prima lună gratuită” clientul plătește 0 lei în prima lună, oricum alege livrarea. Nebifat: transportul se plătește normal.',
+          'Bifat: reducerea acoperă și transportul (Sameday 20 lei la adresă, 15 lei la easybox; internațional 15 lei); la „Prima lună gratuită” clientul plătește 0 lei în prima lună, oricum alege livrarea. Nebifat: transportul se plătește normal.',
       },
     },
     {

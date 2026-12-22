@@ -8,7 +8,7 @@ import type { ProductLine, VariantKey } from '@/lib/checkout'
 import { EMPTY_CHECKOUT, firstError, validateCheckout, type CheckoutErrors, type CheckoutField, type CheckoutInput } from '@/lib/checkout-form'
 import { COUNTRY_OPTIONS, HOME_COUNTRY } from '@/lib/countries'
 import { readMetaIds } from '@/lib/meta-pixel'
-import { deliveryMethodsFor, priceOrder, shippingLabel, type DeliveryMethod, type Discount } from '@/lib/pricing'
+import { deliveryMethodsFor, priceOrder, shippingLabel, SHIPPING_FEE, type DeliveryMethod, type Discount } from '@/lib/pricing'
 import { hasMarketingConsent } from '../CookieConsent'
 import { AddressFields, type AddressValues } from './AddressFields'
 import { EasyboxPicker, type Easybox } from './EasyboxPicker'
@@ -338,7 +338,7 @@ export function CheckoutForm({ initialLine, initialVariant, firstEditionLabel, c
             {errorText('method')}
           </fieldset>
           {ro && values.variant === 'anual-integral' && method !== 'posta-romana' ? (
-            <p className="pl-co__hint">Transportul celor 12 plicuri se plătește acum, odată cu abonamentul: 20 lei pentru fiecare lună. Cu Poșta Română, livrarea e gratuită.</p>
+            <p className="pl-co__hint">Transportul celor 12 plicuri se plătește acum, odată cu abonamentul: {SHIPPING_FEE[method]} lei pentru fiecare lună. Cu Poșta Română, livrarea e gratuită.</p>
           ) : null}
           {!ro ? <p className="pl-co__hint">În afara României livrăm doar prin Poșta Română.</p> : null}
 

@@ -1,7 +1,9 @@
 /**
  * Pregătește SANDBOX-ul Stripe pentru dezvoltare (F0-2 / F2-1): aceleași produse
- * și prețuri ca în live, plus transportul (Sameday 20 lei, internațional 15 lei,
- * lunar și unic) și două coduri de reducere de test. Idempotent: prețurile au
+ * și prețuri ca în live, plus transportul (Sameday la adresă 20 lei, Sameday la
+ * easybox 15 lei, internațional 15 lei, lunar și unic). Easybox-ul are prețuri
+ * proprii în același produs „Transport Sameday”, ca un cupon cu transport inclus
+ * să le acopere pe amândouă. Idempotent: prețurile au
  * `lookup_key`, iar ce există deja nu se recreează. La final scrie ID-urile în
  * `.env.local` (`STRIPE_PRICE_*`).
  *
@@ -53,6 +55,8 @@ const TRANSPORT = [
   { product: 'Transport Sameday', meta: { cod_produs: 'transport_sameday', tip: 'transport' }, amount: 20, prices: [
     { key: 'transport_sameday_lunar', env: 'STRIPE_PRICE_TRANSPORT_SAMEDAY_LUNAR', monthly: true },
     { key: 'transport_sameday_unic', env: 'STRIPE_PRICE_TRANSPORT_SAMEDAY_UNIC' },
+    { key: 'transport_easybox_lunar', env: 'STRIPE_PRICE_TRANSPORT_EASYBOX_LUNAR', monthly: true, amount: 15, label: 'Transport Sameday easybox' },
+    { key: 'transport_easybox_unic', env: 'STRIPE_PRICE_TRANSPORT_EASYBOX_UNIC', amount: 15, label: 'Transport Sameday easybox' },
   ] },
   { product: 'Transport internațional', meta: { cod_produs: 'transport_international', tip: 'transport' }, amount: 15, prices: [
     { key: 'transport_intl_lunar', env: 'STRIPE_PRICE_TRANSPORT_INTL_LUNAR', monthly: true },
@@ -105,9 +109,11 @@ for (const t of TRANSPORT) {
   }
   if (!productId) productId = createProduct(t.product, t.meta).id
   for (const pr of t.prices) {
-    const { price, created } = ensurePrice({ key: pr.key, productId, amount: t.amount, monthly: pr.monthly, nickname: `${t.product}${pr.monthly ? ' (lunar)' : ' (pe plic)'}` })
+    const amount = pr.amount ?? t.amount
+    const { price, created } = ensurePrice({ key: pr.key, productId, amount, monthly: pr.monthly, nickname: `${pr.label ?? t.product}${pr.monthly ? ' (lunar)' : ' (pe plic)'}` })
+    if (price.unit_amount !== Math.round(amount * 100)) throw new Error(`${pr.key}: ${price.unit_amount / 100} lei în Stripe, ${amount} lei așteptat`)
     env[pr.env] = price.id
-    console.log(`${created ? 'creat ' : 'există'} ${pr.env} = ${price.id} (${t.amount} lei${pr.monthly ? '/lună' : ' × plicuri'})`)
+    console.log(`${created ? 'creat ' : 'există'} ${pr.env} = ${price.id} (${amount} lei${pr.monthly ? '/lună' : ' × plicuri'})`)
   }
 }
 
