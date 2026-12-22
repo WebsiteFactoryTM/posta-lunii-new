@@ -91,7 +91,7 @@ function Subscription({ order }: { order: OrderView }) {
           </p>
         ) : (
           <p key="end" className="pl-acc-sub__line">
-            Abonamentul e anulat{sub.endsOn ? <>: nu mai retragem bani după <b>{formatDay(sub.endsOn)}</b></> : null}. Plicurile deja plătite vin în continuare.
+            Abonamentul e anulat{sub.endsOn ? <>: nu se mai retrage nimic de pe card în <b>{formatDay(sub.endsOn)}</b></> : null}. Plicurile deja plătite vin în continuare.
           </p>
         ),
       )

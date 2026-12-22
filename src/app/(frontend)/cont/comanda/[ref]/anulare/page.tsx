@@ -58,7 +58,7 @@ export default async function CancelPage({ params }: Props) {
           <li>
             {facts?.periodEnd ? (
               <>
-                Nu mai retragem bani de pe card după <b>{formatDay(facts.periodEnd)}</b>.
+                Nu se mai retrage nimic de pe card în <b>{formatDay(facts.periodEnd)}</b>.
               </>
             ) : (
               'Nu mai retragem bani de pe card după luna deja plătită.'

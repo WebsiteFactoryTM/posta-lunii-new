@@ -636,7 +636,7 @@ export function subscriptionCanceledEmail(data: AccountSubscriptionData & { ends
   const product = productName(data.line)
   const title = `Abonamentul tău ${product} a fost anulat`
   const intro = data.endsOn
-    ? `Am înregistrat anularea abonamentului ${data.reference}. Nu se mai retrage nimic de pe card după ${data.endsOn}.`
+    ? `Am înregistrat anularea abonamentului ${data.reference}. Nu se mai retrage nimic de pe card în ${data.endsOn}.`
     : `Am înregistrat anularea abonamentului ${data.reference}. Nu se mai retrage nimic de pe card.`
   const last = data.lastEdition ? `Plicurile deja plătite îți vin în continuare; ultimul este cel din ${data.lastEdition}.` : 'Plicurile deja plătite îți vin în continuare.'
   const back = data.endsOn ? `Te-ai răzgândit? Până pe ${data.endsOn} poți relua abonamentul din cont, dintr-un click.` : 'Te-ai răzgândit? Ne poți scrie oricând.'
