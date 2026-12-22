@@ -21,14 +21,14 @@ export const COMPANY = {
  * Data ultimei actualizări a documentelor legale (afișată în pagini). 14.12: newsletterul
  * pentru clienți (F6), în ambele variante. **La deploy-ul care îl aduce în producție se pune data lui.**
  */
-export const LEGAL_UPDATED = '14 decembrie 2026'
+export const LEGAL_UPDATED = '22 decembrie 2026'
 
 /**
  * Data versiunii cu checkout-ul de pe site (Sameday, internațional, coduri,
  * factura; F2-10). Se afișează doar cu `CHECKOUT_ONSITE=1`.
  * **La lansare (F5-3) se pune data lansării.**
  */
-export const LEGAL_UPDATED_ONSITE = '14 decembrie 2026'
+export const LEGAL_UPDATED_ONSITE = '22 decembrie 2026'
 
 export const legalUpdated = () => (process.env.CHECKOUT_ONSITE === '1' ? LEGAL_UPDATED_ONSITE : LEGAL_UPDATED)
 
