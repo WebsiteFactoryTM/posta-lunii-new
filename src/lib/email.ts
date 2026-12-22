@@ -728,27 +728,31 @@ export function deliveryChangedEmail(data: AccountSubscriptionData & { delivery:
   return { subject: `${title} — ${data.reference}`, html, text: [hello(data.name), intro, textDetails(rows), data.awbNote, `Nu ai schimbat tu adresa? Scrie-ne la ${COMPANY.email}.`].filter(Boolean).join('\n\n') + TEXT_FOOTER }
 }
 
-/** „Contul tău” (F4-5): pentru clienții de dinainte de lansarea contului. Se trimite o dată, la lansare. */
-export function accountInviteEmail(data: { name?: string | null; email: string }): Email {
+/**
+ * „Contul tău” (F4-5): invitația în cont, trimisă de mână din fișa clientului (`lib/account-invite.ts`).
+ * `subscriber: false` (client fără abonament în curs): fără rândurile despre abonament.
+ */
+export function accountInviteEmail(data: { name?: string | null; email: string; subscriber?: boolean }): Email {
+  const subscriber = data.subscriber !== false
   const url = absoluteUrl(`/cont?${new URLSearchParams({ email: data.email })}`)
   const title = 'Ai acum un cont pe Poșta Lunii'
   const intro = 'Ți-am pregătit un loc unde găsești tot ce ține de plicurile tale:'
   const items = [
     'plicurile trimise și cele care urmează, cu urmărirea coletului;',
     'plățile și facturile, gata de descărcat;',
-    'adresa de livrare, pe care o poți schimba oricând;',
-    'abonamentul: îl poți anula sau prelungi dintr-un click.',
+    `adresa de livrare, pe care o poți schimba oricând${subscriber ? ';' : '.'}`,
+    ...(subscriber ? ['abonamentul: îl poți anula sau prelungi dintr-un click.'] : []),
   ]
   const list = `<ul style="margin:0 0 20px;padding-left:20px;font:16px/1.6 ${SANS};color:${C.ink}">${items.map((item) => `<li style="margin:0 0 6px">${escapeHtml(item)}</li>`).join('')}</ul>`
   const how = `Nu ai nevoie de parolă: intri cu adresa ${data.email}, iar noi îți trimitem un cod pe email.`
   const html = layout({
     title,
     preheader: 'Plicurile, plățile, facturile și adresa ta, într-un singur loc.',
-    body: [p(escapeHtml(hello(data.name))), p(escapeHtml(intro)), list, p(escapeHtml(how)), button(url, 'Intră în cont'), muted('Abonamentul tău merge mai departe exact ca până acum: nu trebuie să faci nimic.'), p('Cu drag,<br>Adina, de la Poșta Lunii')].join(''),
+    body: [p(escapeHtml(hello(data.name))), p(escapeHtml(intro)), list, p(escapeHtml(how)), button(url, 'Intră în cont'), ...(subscriber ? [muted('Abonamentul tău merge mai departe exact ca până acum: nu trebuie să faci nimic.')] : []), p('Cu drag,<br>Adina, de la Poșta Lunii')].join(''),
   })
   return {
     subject: title,
     html,
-    text: [hello(data.name), intro, items.map((item) => `- ${item}`).join('\n'), how, `Intră în cont: ${url}`, 'Abonamentul tău merge mai departe exact ca până acum.', 'Cu drag,\nAdina, de la Poșta Lunii'].join('\n\n') + TEXT_FOOTER,
+    text: [hello(data.name), intro, items.map((item) => `- ${item}`).join('\n'), how, `Intră în cont: ${url}`, ...(subscriber ? ['Abonamentul tău merge mai departe exact ca până acum.'] : []), 'Cu drag,\nAdina, de la Poșta Lunii'].join('\n\n') + TEXT_FOOTER,
   }
 }

@@ -2,6 +2,7 @@ import type { CollectionConfig, FieldHook } from 'payload'
 
 import { isStaff, staffOnly } from '@/lib/access'
 import { CUSTOMER_TYPES } from '@/lib/customer-type'
+import { customerEndpoints } from '@/lib/customers-admin'
 
 /** Câmpuri doar pentru server: nu se citesc și nu se scriu din admin sau din API. */
 const SERVER_ONLY = { read: () => false, create: () => false, update: () => false }
@@ -39,6 +40,7 @@ export const Customers: CollectionConfig = {
     listSearchableFields: ['email', 'name', 'phone'],
   },
   defaultSort: '-createdAt',
+  endpoints: customerEndpoints,
   access: {
     create: staffOnly,
     read: staffOnly,
@@ -148,6 +150,8 @@ export const Customers: CollectionConfig = {
       type: 'group',
       label: 'Contul de pe site',
       fields: [
+        // „Trimite invitația în cont”: de mână, pentru un singur client (`lib/account-invite.ts`).
+        { name: 'invite', type: 'ui', admin: { components: { Field: '@/components/admin/AccountInvite#AccountInvite' } } },
         {
           type: 'row',
           fields: [

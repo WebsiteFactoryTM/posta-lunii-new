@@ -8,6 +8,7 @@
  *   plicuri, suma lunară, starea abonamentului.
  * - Plățile, o dată per cheie (aceeași ca în webhook). Cele noi sunt marcate
  *   „Nu se emite”: facturile lor le-a emis integrarea SmartBill–Stripe.
+ *   Excepție: plățile de după `SMARTBILL_FROM` (integrarea oprită) rămân de facturat de site.
  * - Rambursările.
  * - Plicurile plătite. Edițiile până la `ULTIMA_EDITIE_TRIMISA` inclusiv sunt
  *   „Expediat” (implicit: ediția dinaintea celei care se pregătește). Restul sunt
@@ -27,6 +28,7 @@ import config from '@payload-config'
 
 import { refreshCustomerTypes } from '@/lib/customer-type'
 import { editionOf, firstEditionFor, isEdition } from '@/lib/editions'
+import { smartbillFrom } from '@/lib/invoicing'
 import {
   defaultLastSent,
   importedEnvelopeStatus,
@@ -45,6 +47,9 @@ import { statusOf } from '@/lib/subscription-status'
 import type { Order, Payment } from '@/payload-types'
 
 const payload = await getPayload({ config })
+/** Momentul opririi integrării SmartBill–Stripe: plățile de după el le facturăm noi. */
+const invoicingFrom = smartbillFrom()
+let toInvoice = 0
 const apply = process.env.APPLY === '1'
 const host = new URL(process.env.DATABASE_URL ?? 'postgres://x').hostname
 const dev = host.startsWith('ep-curly-breeze-b1vghpvf')
@@ -233,7 +238,11 @@ for (const purchase of purchases) {
       sequence: item.sequence,
     })
     let payment = recorded.payment
-    if (recorded.created && payment.invoiceStatus === 'none') {
+    // Plățile de după oprirea integrării SmartBill–Stripe (`SMARTBILL_FROM`) nu au factură de nicăieri:
+    // rămân „de emis”, iar cronul de facturi (sau adminul) le emite pe seria noastră.
+    const invoicedElsewhere = !invoicingFrom || new Date(item.paidAt) < invoicingFrom
+    if (recorded.created && !invoicedElsewhere) toInvoice++
+    if (recorded.created && payment.invoiceStatus === 'none' && invoicedElsewhere) {
       payment = (await payload.update({ collection: 'payments', id: payment.id, data: { invoiceStatus: 'skipped', invoice: { ...payment.invoice, error: INVOICED_ELSEWHERE } }, overrideAccess: true, depth: 0 })) as Payment
     }
     if (item.refunded > (payment.refundedAmount ?? 0)) {
@@ -262,6 +271,7 @@ console.log(
   `\n${apply ? 'Scris' : 'De scris'}: ${totals.ordersCreated} comenzi noi, ${apply ? `${totals.orders} comenzi completate, ` : ''}${totals.payments} plăți, ${totals.refunds} rambursări, plicuri: ${totals.sent} expediate, ${totals.pending} de expediat, ${totals.canceled} anulate.`,
 )
 for (const warning of warnings) console.log(`ATENȚIE ${warning}`)
+console.log(invoicingFrom ? `Facturare: plățile de la ${invoicingFrom.toISOString()} încoace rămân de facturat de site${apply ? ` (${toInvoice} din import)` : ''}; cele de dinainte sunt „Nu se emite”.` : 'Facturare: SMARTBILL_FROM nu e setat, toate plățile importate sunt „Nu se emite”.')
 // Tipul clienților (Abonat / Neabonat) după comenzile și plicurile importate.
 if (apply) console.log(`Tipul clientului actualizat la ${await refreshCustomerTypes(payload)} clienți.`)
 process.exit(0)

@@ -2,6 +2,7 @@ import { OrderSheet as OrderSheet_a5180d3f40cf7803ce721123e66dafcf } from '@/com
 import { InvoiceBacklog as InvoiceBacklog_2b68f0cbb179ff47b3747565cf2b74a7 } from '@/components/admin/InvoiceBacklog'
 import { ShipmentAwbPanel as ShipmentAwbPanel_e4a73859148dd14fcb1fa46acdf95bca } from '@/components/admin/ShipmentAwbPanel'
 import { ShipmentsMonth as ShipmentsMonth_83a8515056b1e73fb3cabef15c3044f4 } from '@/components/admin/ShipmentsMonth'
+import { AccountInvite as AccountInvite_fd33c0aa1cadabe8d55d747ee43f41ae } from '@/components/admin/AccountInvite'
 import { CouponUsage as CouponUsage_11867b2d338024d9ba4ed0700dd8c383 } from '@/components/admin/CouponUsage'
 import { CampaignPanel as CampaignPanel_7e838cbe3193a3781b676894818b48ce } from '@/components/admin/CampaignPanel'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -27,6 +28,7 @@ export const importMap = {
   "@/components/admin/InvoiceBacklog#InvoiceBacklog": InvoiceBacklog_2b68f0cbb179ff47b3747565cf2b74a7,
   "@/components/admin/ShipmentAwbPanel#ShipmentAwbPanel": ShipmentAwbPanel_e4a73859148dd14fcb1fa46acdf95bca,
   "@/components/admin/ShipmentsMonth#ShipmentsMonth": ShipmentsMonth_83a8515056b1e73fb3cabef15c3044f4,
+  "@/components/admin/AccountInvite#AccountInvite": AccountInvite_fd33c0aa1cadabe8d55d747ee43f41ae,
   "@/components/admin/CouponUsage#CouponUsage": CouponUsage_11867b2d338024d9ba4ed0700dd8c383,
   "@/components/admin/CampaignPanel#CampaignPanel": CampaignPanel_7e838cbe3193a3781b676894818b48ce,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
